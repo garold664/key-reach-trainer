@@ -11,7 +11,19 @@
     { category: 'Editing', title: 'Clear the line', description: 'Delete the entire line.', text: 'remove this line', cursor: 0, target: '', hint: 'Press d twice: dd.' },
     { category: 'Insert mode', title: 'Insert at the cursor', description: 'Add “new ” before “file”, then return to Normal mode.', text: 'file', cursor: 0, target: 'new file', hint: 'Press i, type new and a space, then press Esc.' },
     { category: 'Insert mode', title: 'Append at the end', description: 'Add “!” at the end, then return to Normal mode.', text: 'hello', cursor: 0, target: 'hello!', hint: 'Press A, type !, then press Esc.' },
-    { category: 'Insert mode', title: 'Append after the cursor', description: 'Turn “cat” into “cart”, then return to Normal mode.', text: 'cat', cursor: 1, target: 'cart', hint: 'Press a, type r, then press Esc.' }
+    { category: 'Insert mode', title: 'Append after the cursor', description: 'Turn “cat” into “cart”, then return to Normal mode.', text: 'cat', cursor: 1, target: 'cart', hint: 'Press a, type r, then press Esc.' },
+    { category: 'Multiline motion', title: 'Move down one line', description: 'Move from the first line to the first character of “beta”.', text: 'alpha\nbeta\ngamma', cursor: 0, targetCursor: 6, hint: 'Press j to move down one line.' },
+    { category: 'Multiline motion', title: 'Move up one line', description: 'Move to the first character of “beta”.', text: 'alpha\nbeta\ngamma', cursor: 11, targetCursor: 6, hint: 'Press k to move up one line.' },
+    { category: 'Multiline motion', title: 'Go to the first line', description: 'Move to the start of the first line.', text: 'alpha\nbeta\ngamma', cursor: 11, targetCursor: 0, hint: 'Press gg.' },
+    { category: 'Multiline motion', title: 'Go to the last line', description: 'Move to the start of the last line.', text: 'alpha\nbeta\ngamma', cursor: 0, targetCursor: 11, hint: 'Press uppercase G.' },
+    { category: 'Multiline motion', title: 'Find the first nonblank character', description: 'Move to the first letter on the second line.', text: 'one\n  two\nthree', cursor: 4, targetCursor: 6, hint: 'Press ^ to skip indentation.' },
+    { category: 'Multiline editing', title: 'Delete the middle line', description: 'Remove the line “beta”.', text: 'alpha\nbeta\ngamma', cursor: 6, target: 'alpha\ngamma', hint: 'Press dd on the line.' },
+    { category: 'Text objects', title: 'Change a word', description: 'Change “slow” to “fast”, then return to Normal mode.', text: 'write slow code', cursor: 7, target: 'write fast code', hint: 'Use ciw, type fast, then press Esc.' },
+    { category: 'Text objects', title: 'Delete a word and its space', description: 'Remove “slow ” including its space.', text: 'write slow code', cursor: 7, target: 'write code', hint: 'Use daw to delete a word and adjacent whitespace.' },
+    { category: 'Text objects', title: 'Change inside quotes', description: 'Replace the text inside double quotes with “Zed”.', text: 'say "hello";', cursor: 6, target: 'say "Zed";', hint: 'Use ci", type Zed, then press Esc.' },
+    { category: 'Text objects', title: 'Delete inside parentheses', description: 'Remove the argument but keep the parentheses.', text: 'print(value);', cursor: 7, target: 'print();', hint: 'Use di( or dib.' },
+    { category: 'Text objects', title: 'Delete around parentheses', description: 'Remove “(value)” including its parentheses.', text: 'call(value);', cursor: 6, target: 'call;', hint: 'Use da( or dab.' },
+    { category: 'Text objects', title: 'Change inside braces', description: 'Replace the contents of the braces with “ok”.', text: 'if (x) {old}', cursor: 9, target: 'if (x) {ok}', hint: 'Use ci{, type ok, then press Esc.' }
   ];
   const recall = [
     { category: 'Motion', title: 'Move to the next word', answer: ['w'], hint: 'One lowercase letter.' },
@@ -24,6 +36,17 @@
     { category: 'Editing', title: 'Undo the last change', answer: ['u'], hint: 'One lowercase letter.' },
     { category: 'Insert mode', title: 'Insert before the cursor', answer: ['i'], hint: 'Think “insert”.' },
     { category: 'Insert mode', title: 'Append at the end of the line', answer: ['A'], hint: 'Uppercase append.' },
+    { category: 'Multiline motion', title: 'Move down one line', answer: ['j'], hint: 'The left index finger on the home row.' },
+    { category: 'Multiline motion', title: 'Move up one line', answer: ['k'], hint: 'The right middle finger on the home row.' },
+    { category: 'Multiline motion', title: 'Go to the first line', answer: ['gg'], hint: 'Press g twice.' },
+    { category: 'Multiline motion', title: 'Go to the last line', answer: ['G'], hint: 'Uppercase g.' },
+    { category: 'Motion', title: 'Move to the first nonblank character of the line', answer: ['^'], hint: 'A shifted number-row symbol.' },
+    { category: 'Text objects', title: 'Change the current word without its surrounding whitespace', answer: ['ciw'], hint: 'Change inner word.' },
+    { category: 'Text objects', title: 'Delete the current word including adjacent whitespace', answer: ['daw'], hint: 'Delete a word.' },
+    { category: 'Text objects', title: 'Change the text inside double quotes', answer: ['ci"'], hint: 'Change inside double quotes.' },
+    { category: 'Text objects', title: 'Delete the text inside parentheses', answer: ['di(', 'di)', 'dib'], hint: 'Delete inside parentheses, or use the b alias.' },
+    { category: 'Text objects', title: 'Delete parentheses and their contents', answer: ['da(', 'da)', 'dab'], hint: 'Delete around parentheses, or use the b alias.' },
+    { category: 'Text objects', title: 'Change the text inside braces', answer: ['ci{', 'ci}', 'ciB'], hint: 'Change inside braces, or use the B alias.' },
     { category: 'Zed · language server', title: 'Go to definition', answer: ['gd'], hint: 'Two keys: g followed by d.' },
     { category: 'Zed · language server', title: 'Go to declaration', answer: ['gD'], hint: 'Use g followed by uppercase D.' },
     { category: 'Zed · language server', title: 'Go to type definition', answer: ['gy'], hint: 'Use g followed by y.' },
@@ -41,8 +64,8 @@
   function drawEditor() {
     const editor = $('editor'); editor.textContent = '';
     const before = document.createTextNode(text.slice(0, cursor));
-    const caret = document.createElement('span'); caret.className = 'cursor'; caret.textContent = text[cursor] || ' ';
-    const after = document.createTextNode(text.slice(cursor + 1));
+    const caret = document.createElement('span'); caret.className = 'cursor'; caret.textContent = !text[cursor] || text[cursor] === '\n' ? ' ' : text[cursor];
+    const after = document.createTextNode(text.slice(cursor + (text[cursor] === '\n' ? 0 : 1)));
     editor.append(before, caret, after); $('editorMode').textContent = mode.toUpperCase();
   }
   function updateProgress() { $('progress').textContent = `Task ${index + 1} of ${list.length}`; $('score').textContent = `${completed.size} completed`; }
@@ -67,43 +90,130 @@
     if (reached) complete();
   }
   function saveUndo() { undo.push({ text, cursor }); }
-  function nextWord(pos) { const match = text.slice(pos).match(/^\w+\W*|^\W+/); return Math.min(text.length, pos + (match ? match[0].length : 0)); }
-  function previousWord(pos) { const left = text.slice(0, pos); const match = left.match(/\w+\W*$|\W+$/); return Math.max(0, pos - (match ? match[0].length : 0)); }
-  function clampCursor() { cursor = Math.max(0, Math.min(cursor, mode === 'normal' ? Math.max(0, text.length - 1) : text.length)); }
+  function lineStart(pos = cursor) { return pos === 0 ? 0 : text.lastIndexOf('\n', pos - 1) + 1; }
+  function lineEnd(pos = cursor) { const end = text.indexOf('\n', pos); return end === -1 ? text.length : end; }
+  function lineLast(pos = cursor) { const start = lineStart(pos), end = lineEnd(pos); return Math.max(start, end - 1); }
+  function charClass(ch) { if (!ch) return 'end'; if (/\s/.test(ch)) return 'space'; return /[\w]/.test(ch) ? 'word' : 'punct'; }
+  function nextWord(pos) {
+    let i = pos; const kind = charClass(text[i]);
+    if (kind !== 'space') while (i < text.length && charClass(text[i]) === kind) i++;
+    while (i < text.length && charClass(text[i]) === 'space') i++;
+    return i;
+  }
+  function previousWord(pos) {
+    let i = Math.max(0, pos - 1);
+    while (i > 0 && charClass(text[i]) === 'space') i--;
+    const kind = charClass(text[i]);
+    while (i > 0 && charClass(text[i - 1]) === kind) i--;
+    return i;
+  }
+  function clampCursor() {
+    cursor = Math.max(0, Math.min(cursor, text.length));
+    if (mode === 'normal') cursor = Math.min(cursor, lineLast(cursor));
+  }
+  function moveLine(direction) {
+    const start = lineStart(), end = lineEnd(), column = cursor - start;
+    if (direction > 0 && end < text.length) {
+      const next = end + 1; cursor = Math.min(next + column, lineLast(next));
+    } else if (direction < 0 && start > 0) {
+      const previous = lineStart(start - 1); cursor = Math.min(previous + column, lineLast(previous));
+    }
+  }
+  function wordObject(around) {
+    if (!text.length || charClass(text[cursor]) === 'space' || charClass(text[cursor]) === 'end') return null;
+    const kind = charClass(text[cursor]); let start = cursor, end = cursor + 1;
+    while (start > lineStart() && charClass(text[start - 1]) === kind) start--;
+    while (end < lineEnd() && charClass(text[end]) === kind) end++;
+    if (around) {
+      const originalEnd = end;
+      while (end < lineEnd() && /[ \t]/.test(text[end])) end++;
+      if (end === originalEnd) while (start > lineStart() && /[ \t]/.test(text[start - 1])) start--;
+    }
+    return [start, end];
+  }
+  function quoteObject(quote, around) {
+    const start = lineStart(), end = lineEnd(), pairs = []; let open = -1;
+    for (let i = start; i < end; i++) {
+      if (text[i] !== quote || (i > start && text[i - 1] === '\\')) continue;
+      if (open < 0) open = i; else { pairs.push([open, i]); open = -1; }
+    }
+    const pair = pairs.find(([left, right]) => left <= cursor && cursor <= right);
+    if (!pair) return null;
+    const [left, right] = pair; return around ? [left, right + 1] : [left + 1, right];
+  }
+  function bracketObject(open, close, around) {
+    const stack = [], pairs = [];
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === open) stack.push(i);
+      if (text[i] === close && stack.length) pairs.push([stack.pop(), i]);
+    }
+    const pair = pairs.filter(([left, right]) => left <= cursor && cursor <= right).sort((a, b) => (a[1] - a[0]) - (b[1] - b[0]))[0];
+    if (!pair) return null;
+    const [left, right] = pair; return around ? [left, right + 1] : [left + 1, right];
+  }
+  function textObject(key, around) {
+    if (key === 'w') return wordObject(around);
+    if (key === '"' || key === "'" || key === '`') return quoteObject(key, around);
+    const pairs = { '(': ['(', ')'], ')': ['(', ')'], b: ['(', ')'], '[': ['[', ']'], ']': ['[', ']'], '{': ['{', '}'], '}': ['{', '}'], B: ['{', '}'] };
+    const pair = pairs[key]; return pair ? bracketObject(pair[0], pair[1], around) : null;
+  }
+  function applyObject(operator, scope, key) {
+    const range = textObject(key, scope === 'a');
+    if (!range) { feedback('No matching text object under the cursor.', 'bad'); return; }
+    const [start, end] = range;
+    saveUndo(); text = text.slice(0, start) + text.slice(end); cursor = start;
+    if (operator === 'c') mode = 'insert';
+  }
+  function deleteLine() {
+    const start = lineStart(), end = lineEnd(); saveUndo();
+    if (end < text.length) { text = text.slice(0, start) + text.slice(end + 1); cursor = start; }
+    else if (start > 0) { text = text.slice(0, start - 1); cursor = start - 1; }
+    else { text = ''; cursor = 0; }
+  }
   function editorKey(e) {
     if (e.ctrlKey || e.metaKey || e.altKey || finished) return;
     const key = e.key;
     if (key === 'Tab') return;
     if (mode === 'insert') {
-      if (key === 'Escape') { e.preventDefault(); mode = 'normal'; if (cursor > 0) cursor--; }
+      if (key === 'Escape') { e.preventDefault(); mode = 'normal'; if (cursor > lineStart()) cursor--; }
       else if (key === 'Backspace') { e.preventDefault(); if (cursor > 0) { text = text.slice(0, cursor - 1) + text.slice(cursor); cursor--; } }
-      else if (key.length === 1) { e.preventDefault(); text = text.slice(0, cursor) + key + text.slice(cursor); cursor++; }
+      else if (key === 'Enter' || key.length === 1) { e.preventDefault(); const value = key === 'Enter' ? '\n' : key; text = text.slice(0, cursor) + value + text.slice(cursor); cursor += value.length; }
       else return;
       clampCursor(); drawEditor(); checkEditing(); return;
     }
-    if (key === 'Escape') { e.preventDefault(); pending = ''; return; }
+    if (key === 'Escape') { e.preventDefault(); pending = ''; feedback(); return; }
     if (key.length !== 1) return;
     e.preventDefault();
-    if (pending === 'd') {
-      pending = '';
-      if (key === 'd') { saveUndo(); text = ''; cursor = 0; }
-      else if (key === 'w') { saveUndo(); const end = nextWord(cursor); text = text.slice(0, cursor) + text.slice(end); }
+    if (pending.length === 2) {
+      const operator = pending[0], scope = pending[1]; pending = ''; applyObject(operator, scope, key);
+    } else if (pending === 'd' || pending === 'c') {
+      const operator = pending; pending = '';
+      if (key === 'i' || key === 'a') pending = operator + key;
+      else if (operator === 'd' && key === 'd') deleteLine();
+      else if (key === 'w') { saveUndo(); const end = nextWord(cursor); text = text.slice(0, cursor) + text.slice(end); if (operator === 'c') mode = 'insert'; }
       else feedback('That command is not supported in this exercise.', 'bad');
+    } else if (pending === 'g') {
+      pending = ''; if (key === 'g') cursor = 0; else feedback('That command is not supported in this exercise.', 'bad');
     } else {
       const handlers = {
-        h: () => { cursor--; }, l: () => { cursor++; }, '0': () => { cursor = 0; }, '$': () => { cursor = text.length - 1; },
+        h: () => { cursor = Math.max(lineStart(), cursor - 1); }, l: () => { cursor = Math.min(lineLast(), cursor + 1); },
+        j: () => moveLine(1), k: () => moveLine(-1), '0': () => { cursor = lineStart(); }, '$': () => { cursor = lineLast(); },
+        '^': () => { const start = lineStart(), line = text.slice(start, lineEnd()); cursor = start + line.search(/\S|$/); },
+        g: () => { pending = 'g'; }, G: () => { cursor = lineStart(text.length); },
         w: () => { cursor = nextWord(cursor); }, b: () => { cursor = previousWord(cursor); },
-        x: () => { if (text.length) { saveUndo(); text = text.slice(0, cursor) + text.slice(cursor + 1); } },
-        d: () => { pending = 'd'; },
+        x: () => { if (cursor < lineEnd()) { saveUndo(); text = text.slice(0, cursor) + text.slice(cursor + 1); } },
+        d: () => { pending = 'd'; }, c: () => { pending = 'c'; },
         u: () => { const previous = undo.pop(); if (previous) { text = previous.text; cursor = previous.cursor; } },
-        i: () => { saveUndo(); mode = 'insert'; }, a: () => { saveUndo(); mode = 'insert'; if (text.length) cursor++; },
-        I: () => { saveUndo(); mode = 'insert'; cursor = text.search(/\S|$/); }, A: () => { saveUndo(); mode = 'insert'; cursor = text.length; }
+        i: () => { saveUndo(); mode = 'insert'; }, a: () => { saveUndo(); mode = 'insert'; if (cursor < lineEnd()) cursor++; },
+        I: () => { saveUndo(); const start = lineStart(), line = text.slice(start, lineEnd()); mode = 'insert'; cursor = start + line.search(/\S|$/); },
+        A: () => { saveUndo(); const end = lineEnd(); mode = 'insert'; cursor = end; }
       };
       if (handlers[key]) { feedback(); handlers[key](); }
       else feedback('That command is not supported in this exercise.', 'bad');
     }
     clampCursor(); drawEditor(); checkEditing();
   }
+
   $('editor').addEventListener('keydown', editorKey);
   $('recallArea').addEventListener('submit', e => {
     e.preventDefault(); if (finished) return;
