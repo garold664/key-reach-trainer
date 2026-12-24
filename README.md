@@ -27,3 +27,7 @@ Open `index.html` in a browser. The app needs no build or installation step; kee
 ## Deploy
 
 The site is hosted with GitHub Pages from the `main` branch. Changes pushed to that branch are deployed automatically.
+
+## Vim code challenge
+
+[Practice in one file](https://garold664.github.io/key-reach-trainer/vim.html) with 14 shuffled edits. Jump with a line number and G, then edit using Vim commands. Return to Normal mode to check the entire file. Each successful edit carries forward. Reset task restores the current checkpoint. Ctrl + Enter reshuffles the run. Arrow keys and pasted edits are blocked in the simulator.

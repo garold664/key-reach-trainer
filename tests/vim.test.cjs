@@ -18,6 +18,7 @@ function setup(extraTasks = []) {
   vm.runInNewContext(source, { document, Math: math, Set });
   const press = key => element('editor').listeners.keydown({ key, preventDefault() {} });
   const click = id => element(id).listeners.click();
+  click('editingTab');
   return { element, press, click };
 }
 
@@ -79,4 +80,32 @@ test('vertical motion clamps to a shorter line', () => {
   const { element, press } = setup([task]);
   press('j');
   assert.match(element('feedback').textContent, /^Correct!/);
+});
+
+test('one continuous code run accepts all edits without skipping or losing changes', () => {
+  const { element, press, click } = setup();
+  click('blockTab');
+  const commands = [
+    '2Gwwwci"Updates!', '3Gwwciw50!', '4Gwwciw5!', '5Gwwwci"dark!',
+    '6Gwwciwfalse!', '7Gwwldi[', '11Gwwwciw2!', '12Gdd',
+    '12Gwwwwwci"/messages!', '15Gwwwci"desc!', '16Gwwciwtrue!',
+    '20GA // public!', '1Gciwlet!', '10Gwwci(client = api!'
+  ];
+  for (const [i, command] of commands.entries()) {
+    for (const key of command) press(key === '!' ? 'Escape' : key);
+    assert.equal(element('score').textContent, (i + 1) + ' completed', element('taskTitle').textContent);
+  }
+});
+
+test('arrows are intercepted in both editor modes', () => {
+  const { element, press, click } = setup();
+  click('blockTab');
+  for (const mode of ['normal', 'insert']) {
+    if (mode === 'insert') press('i');
+    for (const key of ['ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft']) {
+      let prevented = false;
+      element('editor').listeners.keydown({ key, preventDefault() { prevented = true; } });
+      assert.equal(prevented, true);
+    }
+  }
 });

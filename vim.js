@@ -56,6 +56,41 @@
     { category: 'Zed · language server', title: 'Go to the next diagnostic', answer: ['g]', ']d'], hint: 'Use g then ], or ] then d.' },
     { category: 'Zed · language server', title: 'Show inline error or hover', answer: ['gh'], hint: 'Use g followed by h.' }
   ];
+  const sourceCode = "const options = {\n  title: \"Inbox\",\n  limit: 20,\n  retries: 3,\n  theme: \"light\",\n  debug: true,\n  tags: [\"draft\"],\n};\n\nfunction loadMessages(client) {\n  const page = 1;\n  console.log(page);\n  return client.fetch(\"/mail\", {\n    page,\n    limit: options.limit,\n    order: \"asc\",\n    cache: false,\n  });\n}\n\nexport default loadMessages;";
+  const changes = [
+    ["Rename the inbox","\"Inbox\"","\"Updates\"","ci\"Updates"],
+    ["Increase the limit","20","50","ciw50"],
+    ["Allow five retries","3","5","ciw5"],
+    ["Switch themes","\"light\"","\"dark\"","ci\"dark"],
+    ["Disable debugging","true","false","ciwfalse"],
+    ["Clear the tags","[\"draft\"]","[]","di["],
+    ["Start on page two","page = 1","page = 2","ciw2"],
+    ["Remove the debug line","  console.log(page);\n","","dd"],
+    ["Change the endpoint","\"/mail\"","\"/messages\"","ci\"/messages"],
+    ["Reverse the ordering","\"asc\"","\"desc\"","ci\"desc"],
+    ["Enable caching","cache: false","cache: true","ciwtrue"],
+    ["Add an export comment","export default loadMessages;","export default loadMessages; // public","A // public"],
+    ["Make the options mutable","const options","let options","ciwlet"],
+    ["Pass a default client","(client)","(client = api)","ci(client = api"]
+  ];
+
+  function codeRun() {
+    let buffer = sourceCode;
+    return shuffle(changes).map(([title, before, after, command]) => {
+      const text = buffer;
+      const offset = text.indexOf(before);
+      const line = text.slice(0, offset).split('\n').length;
+      const target = text.replace(before, after);
+      const goal = target.split('\n')[line - 1];
+      const category = 'Code challenge · Line ' + line;
+      const description = after ? 'Make line ' + line + ' match the goal. Keep every other line intact.' : 'Delete line ' + line + ' including its line break.';
+      const hint = 'Jump with ' + line + 'G, move to the relevant text, then use ' + command + (command === 'dd' || command === 'di[' ? '.' : ' and Esc.');
+      buffer = target;
+      return { title, text, target, category, description, hint, goal, line };
+    });
+  }
+
+  let count = '';
   let style = 'editing', list = [], index = 0, completed = new Set(), finished = false;
   let text = '', cursor = 0, mode = 'normal', pending = '', undo = [];
   const shuffle = values => values.map(value => ({ value, sort: Math.random() })).sort((a, b) => a.sort - b.sort).map(item => item.value);
@@ -63,31 +98,47 @@
   function feedback(message = '', kind = '') { $('feedback').textContent = message; $('feedback').className = 'feedback ' + kind; }
   function drawEditor() {
     const editor = $('editor'); editor.textContent = '';
+    $('lines').textContent = text.split('\n').map((_, i) => i + 1).join('\n');
     const before = document.createTextNode(text.slice(0, cursor));
     const caret = document.createElement('span'); caret.className = 'cursor'; caret.textContent = !text[cursor] || text[cursor] === '\n' ? ' ' : text[cursor];
     const after = document.createTextNode(text.slice(cursor + (text[cursor] === '\n' ? 0 : 1)));
-    editor.append(before, caret, after); $('editorMode').textContent = mode.toUpperCase();
+    editor.append(before, caret, after); $('editorMode').textContent = mode.toUpperCase() + ' ' + count + pending;
+    $('position').textContent = 'Ln ' + text.slice(0, cursor).split('\n').length + ' · Col ' + (cursor - lineStart() + 1);
   }
   function updateProgress() { $('progress').textContent = `Task ${index + 1} of ${list.length}`; $('score').textContent = `${completed.size} completed`; }
   function loadTask() {
-    const task = current(); finished = false; pending = ''; undo = []; mode = 'normal';
+    const task = current(); finished = false; count = ''; pending = ''; undo = []; mode = 'normal';
+    $('blockTab').setAttribute('aria-pressed', style === 'block');
+    $('next').hidden = style === 'block';
+    $('filename').textContent = style === 'block' ? 'messages.js' : 'practice.txt';
     $('category').textContent = task.category; $('taskTitle').textContent = task.title;
     $('taskDescription').textContent = task.description || 'Type the default command for this action.';
-    $('editingArea').hidden = style !== 'editing'; $('recallArea').hidden = style !== 'recall';
+    $('editingArea').hidden = style === 'recall'; $('recallArea').hidden = style !== 'recall';
     $('editingTab').setAttribute('aria-pressed', style === 'editing'); $('recallTab').setAttribute('aria-pressed', style === 'recall');
     $('next').textContent = index === list.length - 1 ? 'Finish run →' : 'Next task →';
     $('hint').textContent = 'Show hint'; feedback(); updateProgress();
-    if (style === 'editing') {
-      text = task.text; cursor = task.cursor; $('target').textContent = task.target === undefined ? 'Move the highlighted cursor to the requested position.' : `Goal: ${task.target || '(empty line)'}`;
+    if (style !== 'recall') {
+      text = task.text; cursor = task.cursor ?? 0; $('target').textContent = task.target === undefined ? 'Move the highlighted cursor to the requested position.' : `Goal: ${task.target || '(empty line)'}`;
+      if (style === 'block') $('target').textContent = 'Goal · line ' + task.line + '\n' + task.goal;
       drawEditor(); $('editor').focus();
     } else { $('answer').value = ''; $('answer').focus(); }
   }
-  function start(nextStyle = style) { style = nextStyle; list = shuffle(style === 'editing' ? editing : recall); index = 0; completed = new Set(); loadTask(); }
+  function start(nextStyle = style) { style = nextStyle; list = style === 'block' ? codeRun() : shuffle(style === 'editing' ? editing : recall); index = 0; completed = new Set(); loadTask(); }
   function complete() { if (finished) return; finished = true; completed.add(index); updateProgress(); feedback('Correct! Use Next task to continue.', 'ok'); }
   function checkEditing() {
     const task = current();
-    const reached = task.target !== undefined ? text === task.target && mode === 'normal' : cursor === task.targetCursor;
-    if (reached) complete();
+    const reached = task.target !== undefined ? text === task.target && mode === 'normal' : text === task.text && mode === 'normal' && cursor === task.targetCursor;
+    if (!reached) return;
+    complete();
+    if (style !== 'block') return;
+    if (index + 1 === list.length) {
+      feedback('All edits complete! Press Ctrl + Enter for a fresh run.', 'ok');
+      return;
+    }
+    index++;
+    current().cursor = cursor;
+    loadTask();
+    feedback('Edit saved. Continue in the same file.', 'ok');
   }
   function saveUndo() { undo.push({ text, cursor }); }
   function lineStart(pos = cursor) { return pos === 0 ? 0 : text.lastIndexOf('\n', pos - 1) + 1; }
@@ -171,6 +222,11 @@
     else { text = ''; cursor = 0; }
   }
   function editorKey(e) {
+    if (e.key.startsWith('Arrow')) {
+      e.preventDefault();
+      feedback('Use h, j, k or l to move in Normal mode.', 'bad');
+      return;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey || finished) return;
     const key = e.key;
     if (key === 'Tab') return;
@@ -181,10 +237,22 @@
       else return;
       clampCursor(); drawEditor(); checkEditing(); return;
     }
-    if (key === 'Escape') { e.preventDefault(); pending = ''; feedback(); return; }
+    if (key === 'Escape') { e.preventDefault(); pending = ''; count = ''; feedback(); drawEditor(); return; }
     if (key.length !== 1) return;
     e.preventDefault();
-    if (pending.length === 2) {
+    if (!pending && (/^[1-9]$/.test(key) || (count && key === '0'))) {
+      count = (count + key).slice(0, 5);
+      drawEditor();
+      return;
+    }
+    if (count) {
+      const n = Number(count);
+      count = '';
+      if (key !== 'G') { feedback('Use a line number followed by G.', 'bad'); drawEditor(); return; }
+      const lines = text.split('\n');
+      const row = Math.min(n, lines.length) - 1;
+      cursor = lines.slice(0, row).reduce((sum, line) => sum + line.length + 1, 0) + lines[row].search(/\S|$/);
+    } else if (pending.length === 2) {
       const operator = pending[0], scope = pending[1]; pending = ''; applyObject(operator, scope, key);
     } else if (pending === 'd' || pending === 'c') {
       const operator = pending; pending = '';
@@ -214,6 +282,11 @@
     clampCursor(); drawEditor(); checkEditing();
   }
 
+  $('blockTab').addEventListener('click', () => start('block'));
+  for (const event of ['beforeinput', 'paste', 'drop', 'cut']) {
+    $('editor').addEventListener(event, e => e.preventDefault());
+  }
+  $('editor').addEventListener('mousedown', e => { e.preventDefault(); $('editor').focus(); });
   $('editor').addEventListener('keydown', editorKey);
   $('recallArea').addEventListener('submit', e => {
     e.preventDefault(); if (finished) return;
@@ -221,7 +294,7 @@
     if (current().answer.includes(answer)) { complete(); return; }
     feedback('Not quite. Try again or show a hint.', 'bad');
   });
-  $('hint').addEventListener('click', () => { feedback(current().hint); if (style === 'editing') $('editor').focus(); else $('answer').focus(); });
+  $('hint').addEventListener('click', () => { feedback(current().hint); if (style !== 'recall') $('editor').focus(); else $('answer').focus(); });
   $('reset').addEventListener('click', loadTask);
   $('next').addEventListener('click', () => {
     if (index + 1 < list.length) { index++; loadTask(); return; }
@@ -231,5 +304,5 @@
   $('recallTab').addEventListener('click', () => start('recall'));
   $('restart').addEventListener('click', () => start());
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) { e.preventDefault(); if (!e.repeat) start(); } }, true);
-  start();
+  start("block");
 })();
