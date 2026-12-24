@@ -1,0 +1,1332 @@
+<!doctype html><html><head><link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Key Reach Trainer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+/* Layout: one centered work column — mode tabs, drill settings, live meter strip, typing tape, key selector/guide, results + history. */
+:root {
+  --bg: #eef1f4; --surface: #ffffff; --ink: #16202a; --muted: #5d6b78; --line: #d5dbe1;
+  --accent: #c9711d; --accent-soft: #f6e3cf; --ok: #2f7d5b; --bad: #c8423b; --pending: #98a4b0;
+  --pinky: #7b6cd9; --ring: #3a8fd6; --middle: #2a9d81; --index: #d9822b;
+  --lhand: #2563c9; --rhand: #c0367f; --hand-ink: #ffffff;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11161b; --surface: #19212a; --ink: #e6ebf0; --muted: #8b99a7; --line: #2b3641;
+  --accent: #f0a24a; --accent-soft: #3a2c1c; --ok: #5cc290; --bad: #f0706a; --pending: #55626e; --lhand: #6fa3ff; --rhand: #f07bbd; --hand-ink: #0f1419; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11161b; --surface: #19212a; --ink: #e6ebf0; --muted: #8b99a7; --line: #2b3641;
+  --accent: #f0a24a; --accent-soft: #3a2c1c; --ok: #5cc290; --bad: #f0706a; --pending: #55626e; --lhand: #6fa3ff; --rhand: #f07bbd; --hand-ink: #0f1419; color-scheme: dark }
+
+html, body { background: var(--bg); color: var(--ink); }
+body { font-family: var(--display); font-size: 15px; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0;   /* JetBrains Mono would merge ?? => !== into one glyph and hide the second character */ padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 48px; }
+.wrap { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+header { display: flex; flex-direction: column; gap: 4px; }
+h1 { font-size: clamp(26px, 4vw, 34px); font-weight: 700; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0; font-size: 14px; max-width: 65ch; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 500; margin: 0; }
+
+/* Drill picker: a row of cards on desktop, two columns on phones; nothing scrolls sideways */
+.tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; }
+.tabs button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; text-align: left; font: 600 15px var(--display); color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px 10px; cursor: pointer; }
+.tabs button small { font: 400 12px var(--mono); color: var(--muted); }
+.tabs button:hover { color: var(--ink); border-color: var(--muted); }
+.tabs button[aria-selected="true"] { color: var(--ink); background: var(--surface); border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+@media (max-width: 720px) { .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tabs button:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+
+.controls { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; }
+.group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lbl { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { font: 500 13px var(--display); background: transparent; color: var(--muted); border: 0; padding: 7px 12px; cursor: pointer; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.seg button:hover:not([aria-pressed="true"]) { color: var(--ink); }
+.lenfield { width: 5.2em; font: 500 14px var(--mono); padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.unit { font-size: 13px; color: var(--muted); }
+.toggle { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); cursor: pointer; }
+.toggle input { accent-color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.meters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.meter { padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--line); }
+.meter:last-child { border-right: 0; }
+.meter b { font-family: var(--mono); font-size: 28px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.meter small { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.meter.first b { color: var(--accent); }
+
+.tape { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; cursor: text; }
+.tape.focused { border-color: var(--accent); }
+.viewport { height: calc(3 * 1.9em); overflow: hidden; font-family: var(--mono); font-size: clamp(20px, 3.4vw, 28px); line-height: 1.9em; }
+.text { transition: transform 120ms ease; overflow-wrap: anywhere; }
+.text.caps { font-size: 0.78em; }
+.w { display: inline-block; white-space: nowrap; }
+.c { color: var(--pending); position: relative; }
+.c.ok { color: var(--ink); }
+.c.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); border-radius: 2px; }
+.c.sp.bad { text-decoration: underline wavy var(--bad); }
+.c.ent { font-size: 0.85em; }
+.cap.ent { min-width: 4.4em; }
+.text.caps.chords { font-size: 0.6em; }
+.hand { display: inline-block; font: 700 0.62em/1 var(--display); letter-spacing: 0.06em; padding: 0.3em 0.45em; border-radius: 4px; color: var(--hand-ink); vertical-align: 0.2em; margin-right: 0.45em; }
+.hand.hL { background: var(--lhand); } .hand.hR { background: var(--rhand); }
+.mod { font-weight: 700; white-space: nowrap; } .mod.mL { color: var(--lhand); } .mod.mR { color: var(--rhand); }
+.plus { color: var(--muted); margin: 0 0.12em; }
+.cap.handL { border-left: 5px solid var(--lhand); } .cap.handR { border-left: 5px solid var(--rhand); }
+.chordrow .hand { font-size: 10px; }
+.chordrow .key { font-size: 14px; padding: 9px 4px 13px; }
+.glabel { grid-column: 1 / -1; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+[hidden] { display: none !important; }
+.tape.code .viewport { height: calc(7 * 1.6em); font-size: clamp(14px, 2.1vw, 18px); line-height: 1.6em; }
+.text.code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.text.code .c.sp.bad { background: color-mix(in srgb, var(--bad) 25%, transparent); }
+.ind { color: var(--line); }
+.text.code .auto { color: var(--pending); text-decoration: underline dotted var(--accent); text-decoration-thickness: 2px; text-underline-offset: 0.25em; }   /* filled in by the 'editor' */
+.text.code .auto.past { color: var(--ink); }
+.text.code .ghost { position: relative; color: var(--pending); text-decoration: underline dotted var(--accent); text-decoration-thickness: 2px; text-underline-offset: 0.25em; }
+.text.code .ghost::before { content: ""; position: absolute; left: -1px; top: 0.25em; bottom: 0.25em; width: 2px; background: var(--accent); }
+.text.hasghost .c.cur::before { display: none; }
+.row.readonly .key { cursor: default; }
+.footbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.grp.enter, .grp.spacer { flex: 0 0 96px; grid-template-columns: minmax(0, 1fr); }
+.c.cur::before { content: ""; position: absolute; left: -1px; top: 0.25em; bottom: 0.25em; width: 2px; background: var(--accent); animation: blink 1s steps(1) infinite; }
+.typing .c.cur::before { animation: none; }
+@keyframes blink { 50% { opacity: 0; } }
+.cap { display: inline-block; min-width: 3.1em; text-align: center; padding: 0.16em 0.5em 0.24em; margin-right: 0.45em; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 8px; line-height: 1.3; color: var(--pending); background: var(--bg); vertical-align: middle; }
+.cap.ok { color: var(--ink); border-color: color-mix(in srgb, var(--ok) 50%, var(--line)); }
+.cap.miss { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
+.cap.cur { color: var(--ink); border-color: var(--accent); background: var(--accent-soft); }
+.cap.cur.miss { border-color: var(--bad); }
+.cap.shake { animation: shake 220ms; }
+@keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+#hidden { position: absolute; opacity: 0; left: 0; top: 0; width: 1px; height: 1px; border: 0; padding: 0; }
+.overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 16px; background: color-mix(in srgb, var(--surface) 80%, transparent); backdrop-filter: blur(2px); border-radius: 12px; font-size: 15px; color: var(--ink); }
+.tapefoot { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.tapefoot p { margin: 0; max-width: 70ch; flex: 1 1 300px; }
+kbd { font-family: var(--mono); font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 1px 5px; background: var(--surface); color: var(--ink); }
+.btn { font: 500 14px var(--display); border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 8px; padding: 8px 16px; cursor: pointer; }
+
+.guide { display: flex; flex-direction: column; gap: 10px; }
+.guidehead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 16px; }
+.guidehead p { margin: 0; font-size: 13px; color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.grp { display: grid; gap: 6px; min-width: 0; }
+.key { position: relative; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); padding: 8px 0 12px; text-align: center; font: 500 17px var(--mono); cursor: pointer; transition: transform 80ms, background 80ms, opacity 120ms; min-width: 0; }
+.key::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: 5px; height: 3px; border-radius: 2px; background: var(--f, transparent); }
+.key .heat { position: absolute; inset: 0; border-radius: 7px; background: var(--bad); opacity: 0; pointer-events: none; }
+.key span { position: relative; }
+.key[aria-pressed="false"] { opacity: 0.45; border-style: dashed; background: transparent; }
+.key[aria-pressed="false"] span { text-decoration: line-through; }
+.key[aria-pressed="false"] .heat { display: none; }
+.key.next { background: var(--accent-soft); border-color: var(--accent); transform: translateY(-2px); }
+.key.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 20%, var(--surface)); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); align-items: center; }
+.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.finger { font-size: 13px; color: var(--muted); min-height: 1.2em; }
+.finger b { color: var(--ink); font-weight: 500; }
+.warn { color: var(--bad); }
+
+.panels { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 22px; }
+.panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.result { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.result .big { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-end; }
+.result .big div { display: flex; flex-direction: column; }
+.result .big b { font-family: var(--mono); font-size: 40px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.result .big small, .kv dt { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.kv div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kv dd { margin: 0; font-family: var(--mono); font-size: 15px; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+.note { font-size: 14px; color: var(--muted); margin: 0; line-height: 1.5; }
+.empty { color: var(--muted); font-size: 14px; border: 1px dashed var(--line); border-radius: 12px; padding: 18px; line-height: 1.5; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+td { font-family: var(--mono); padding: 6px 8px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+td.num, th.num { text-align: right; }
+.tablewrap { overflow-x: auto; }
+svg.spark { width: 100%; height: 70px; display: block; }
+.histhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.linkbtn { background: none; border: 0; color: var(--muted); font: 13px var(--display); cursor: pointer; text-decoration: underline; padding: 0; text-align: right; }
+
+.lockmsg { display: none; font-size: 13px; color: var(--muted); }
+.running .lockmsg { display: inline; }
+.running .controls > :not(.lockmsg), .running #tabs { opacity: 0.45; pointer-events: none; }
+.running #row .key, .running #allKeys { pointer-events: none; }
+
+@media (max-width: 720px) {
+  .panels { grid-template-columns: minmax(0, 1fr); }
+  .meters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .meter:nth-child(2) { border-right: 0; }
+  .meter:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+  .key { font-size: 13px; padding: 6px 0 10px; }
+  .grp { gap: 3px; }
+  .kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .text, .key { transition: none; } .c.cur::before, .cap.shake { animation: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Key Reach Trainer</h1>
+    <p class="sub">Touch-type the keys you usually look down for. Pick a drill, leave out any keys you don't need, and set how long each run lasts.</p>
+  </header>
+
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Drill"></nav>
+
+  <div class="controls">
+    <div class="group" id="styleGroup"><span class="lbl">Style</span><div class="seg" id="styleSeg"></div></div>
+    <div class="group" id="acGroup" hidden><span class="lbl">Auto-close</span>
+      <div class="seg" id="acSeg" aria-label="Pairs your editor closes automatically">
+        <button data-v="br" aria-pressed="false">( ) [ ] { }</button>
+        <button data-v="q" aria-pressed="false">' "</button>
+        <button data-v="bt" aria-pressed="false">`</button>
+        <button data-v="ang" aria-pressed="false">&lt; &gt;</button>
+      </div>
+    </div>
+    <div class="group"><span class="lbl">Length</span>
+      <div class="seg" id="lenSeg">
+        <button data-v="time" aria-pressed="false">Timed</button>
+        <button data-v="count" aria-pressed="false">Fixed count</button>
+      </div>
+      <input class="lenfield" type="number" id="lenVal" inputmode="numeric" aria-label="Run length">
+      <span class="unit" id="lenUnit">seconds</span>
+    </div>
+    <label class="toggle" id="sideWrap" hidden><input type="checkbox" id="sideOn"> Check left vs right Ctrl, Shift, Alt</label>
+    <label class="toggle" id="enterWrap"><input type="checkbox" id="enterOn"> <span id="enterLbl">Press Enter after each group</span></label>
+    <label class="toggle" id="weakWrap"><input type="checkbox" id="weak"> Focus on my weak keys</label>
+    <span class="lockmsg">Settings are locked during a run. Press <kbd>Esc</kbd> to stop it.</span>
+  </div>
+
+  <div class="meters">
+    <div class="meter first"><b id="m0">30</b><small id="l0">Seconds left</small></div>
+    <div class="meter"><b id="m1">0</b><small id="l1">WPM</small></div>
+    <div class="meter"><b id="m2">0</b><small id="l2">Digits / min</small></div>
+    <div class="meter"><b id="m3">100%</b><small>Accuracy</small></div>
+  </div>
+
+  <div class="tape" id="tape">
+    <input id="hidden" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Typing input">
+    <div class="viewport"><div class="text" id="text"></div></div>
+    <div class="overlay" id="overlay" hidden></div>
+  </div>
+  <div class="tapefoot">
+    <p id="modeNote"></p>
+    <div class="footbtns"><button class="btn" id="skip" hidden>Skip combo</button><button class="btn" id="restart">New run</button></div>
+  </div>
+
+  <section class="guide">
+    <div class="guidehead">
+      <h2 id="guideTitle">Keys in this drill</h2>
+      <p><span id="guideTxt">Click a key to leave it out or add it back.</span> <button class="linkbtn" id="allKeys">Use all keys</button></p>
+    </div>
+    <div class="row" id="row"></div>
+    <div class="finger" id="finger"></div>
+    <div class="finger" id="held" hidden></div>
+    <div class="finger warn" id="why" aria-live="polite"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <div class="panels">
+    <section class="panel">
+      <h2>Last run</h2>
+      <div id="result" class="empty" aria-live="polite"></div>
+    </section>
+    <section class="panel">
+      <div class="histhead"><h2>History</h2><button class="linkbtn" id="clear" hidden>Reset stats</button></div>
+      <div id="history" class="empty"></div>
+    </section>
+  </div>
+</div>
+
+<script type="text/plain" id="ts-snippets">
+### types
+interface User {
+  id: number;
+  name: string;
+  email?: string;
+  roles: Array<'admin' | 'editor' | 'viewer'>;
+}
+### types
+type Result<T, E = Error> =
+  | { ok: true; value: T }
+  | { ok: false; error: E };
+### types
+enum Status {
+  Draft = 'draft',
+  Published = 'published',
+  Archived = 'archived',
+}
+### types
+type Frozen<T> = { readonly [K in keyof T]: T[K] };
+type Optional<T> = { [K in keyof T]?: T[K] };
+type Keys = keyof typeof shortcuts;
+### types
+const limits: Record<string, number> = {
+  timeout: 5_000,
+  retries: 3,
+  maxSize: 1024 * 1024,
+};
+### types
+type Handler<E extends Event = KeyboardEvent> = (event: E) => void;
+type Pair<A, B> = [first: A, second: B];
+let point: Pair<number, number> = [0, 0];
+### functions
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+### functions
+const sum = (items: number[]): number =>
+  items.reduce((total, n) => total + n, 0);
+### functions
+export function groupBy<T, K extends string>(list: T[], key: (item: T) => K) {
+  const out = {} as Record<K, T[]>;
+  for (const item of list) {
+    (out[key(item)] ??= []).push(item);
+  }
+  return out;
+}
+### functions
+function formatPrice(cents: number, currency = 'USD'): string {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency })
+    .format(cents / 100);
+}
+### functions
+const isEmail = (s: string): boolean => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(s);
+const slug = (title: string) => title.trim().toLowerCase().replace(/\s+/g, '-');
+### functions
+export const debounce = <A extends unknown[]>(fn: (...args: A) => void, ms = 300) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return (...args: A) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), ms);
+  };
+};
+### classes
+class Stack<T> {
+  private items: T[] = [];
+
+  push(item: T): void {
+    this.items.push(item);
+  }
+
+  pop(): T | undefined {
+    return this.items.pop();
+  }
+}
+### classes
+export class Counter {
+  #count = 0;
+  constructor(private readonly step: number = 1) {}
+  next(): number {
+    return (this.#count += this.step);
+  }
+}
+### classes
+abstract class Shape {
+  abstract area(): number;
+  toString(): string {
+    return `${this.constructor.name}(${this.area().toFixed(2)})`;
+  }
+}
+### classes
+class HttpError extends Error {
+  constructor(public status: number, message: string) {
+    super(`[${status}] ${message}`);
+    this.name = 'HttpError';
+  }
+}
+### async
+async function fetchJson<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as T;
+}
+### async
+const [user, posts] = await Promise.all([
+  api.get<User>(`/users/${id}`),
+  api.get<Post[]>(`/users/${id}/posts`),
+]);
+### async
+try {
+  await save(draft);
+} catch (err: unknown) {
+  console.error(err instanceof Error ? err.message : String(err));
+} finally {
+  setSaving(false);
+}
+### async
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+for await (const chunk of stream) {
+  buffer.push(chunk);
+}
+### async
+export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await task();
+    } catch (e) {
+      if (i >= attempts) throw e;
+      await sleep(2 ** i * 100);
+    }
+  }
+}
+</script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('nrt.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('nrt.' + k, JSON.stringify(v)); } catch {} }
+  };
+  const rint = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const mk = (cls, txt) => { const s = document.createElement('span'); s.className = cls; s.textContent = txt; return s; };
+
+  const FINGER = { '1':['pinky','Left pinky'], '2':['ring','Left ring'], '3':['middle','Left middle'], '4':['index','Left index'], '5':['index','Left index'],
+    '6':['index','Right index'], '7':['index','Right index'], '8':['middle','Right middle'], '9':['ring','Right ring'], '0':['pinky','Right pinky'], '-':['pinky','Right pinky'], '`':['pinky','Left pinky'] };
+  const SHIFTED = { '!':'1','@':'2','#':'3','$':'4','%':'5','^':'6','&':'7','*':'8','(':'9',')':'0','_':'-','~':'`' };
+  const TOUCH = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+  const DIGIT_SYM = Object.fromEntries(Object.entries(SHIFTED).map(([sym, dig]) => [dig, sym]));
+  const SYMS = [...'!@#$%^&*()~'];
+  const ENTER = '\u23ce';   // stands for the Enter key inside typed text
+  const SHIFT_KEYS = ['`', ...'1234567890', ...SYMS];
+  const shiftSide = base => '`12345'.includes(base) ? 'right' : 'left';
+  const accOf = (S, test) => { let h = 0, e = 0; for (const k in S.hits) if (test(k)) { h += S.hits[k]; e += S.errs[k] || 0; } return h ? Math.round((1 - e / h) * 100) : null; };
+  /* Key combinations. mods/keys are KeyboardEvent.code values, so letters work in any keyboard layout. */
+  const CL = 'ControlLeft', CR = 'ControlRight', SL = 'ShiftLeft', SR = 'ShiftRight';
+  const COMBOS = {
+    lcsF:  { label: 'Ctrl+Shift+F',   hand: 'L', mods: [CL, SL], keys: ['KeyF'], how: 'pinky on Ctrl, ring on Shift, index on F' },
+    lcsD:  { label: 'Ctrl+Shift+D',   hand: 'L', mods: [CL, SL], keys: ['KeyD'], how: 'pinky on Ctrl, ring on Shift, middle on D' },
+    lcsFD: { label: 'Ctrl+Shift+F+D', hand: 'L', mods: [CL, SL], keys: ['KeyF', 'KeyD'], how: 'pinky on Ctrl, ring on Shift, then middle on D and index on F together' },
+    lc2:   { label: 'Ctrl+2',         hand: 'L', mods: [CL], keys: ['Digit2'], how: 'pinky on Ctrl, ring finger up to 2' },
+    lcF2:  { label: 'Ctrl+F2',        hand: 'L', mods: [CL], keys: ['F2'], how: 'pinky on Ctrl, stretch up to F2' },
+    winS:  { label: 'Win+S',          hand: 'L', mods: ['MetaLeft'], keys: ['KeyS'], how: 'pinky on Win, ring on S' },
+    winAltS: { label: 'Win+Alt+S',    hand: 'L', mods: ['MetaLeft', 'AltLeft'], keys: ['KeyS'], how: 'pinky on Win, thumb on Alt, ring on S' },
+    rcsJ:  { label: 'Ctrl+Shift+J',   hand: 'R', mods: [CR, SR], keys: ['KeyJ'], how: 'pinky on Ctrl, ring on Shift, index on J' },
+    rcsK:  { label: 'Ctrl+Shift+K',   hand: 'R', mods: [CR, SR], keys: ['KeyK'], how: 'pinky on Ctrl, ring on Shift, middle on K' },
+    rcsJK: { label: 'Ctrl+Shift+J+K', hand: 'R', mods: [CR, SR], keys: ['KeyJ', 'KeyK'], how: 'pinky on Ctrl, ring on Shift, then index on J and middle on K together' },
+    rc9:   { label: 'Ctrl+9',         hand: 'R', mods: [CR], keys: ['Digit9'], how: 'pinky on Ctrl, ring finger up to 9' },
+    rcF8:  { label: 'Ctrl+F8',        hand: 'R', mods: [CR], keys: ['F8'], how: 'pinky on Ctrl, stretch up to F8' },
+    bksp:  { label: 'Backspace',      hand: 'R', mods: [], keys: ['Backspace'], how: 'pinky reaches up and right' },
+    ent:   { label: 'Enter',          hand: 'R', mods: [], keys: ['Enter'], how: 'pinky reaches right' }
+  };
+  const MOD_CODES = ['ControlLeft','ControlRight','ShiftLeft','ShiftRight','AltLeft','AltRight','MetaLeft','MetaRight'];
+  const prettyCode = c => {
+    const m = c.match(/^(Control|Shift|Alt|Meta)(Left|Right)$/);
+    if (m) return `${m[2]} ${{ Control: 'Ctrl', Shift: 'Shift', Alt: 'Alt', Meta: 'Win' }[m[1]]}`;
+    return c.replace(/^Key/, '').replace(/^Digit/, '');
+  };
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  /* TypeScript snippets live in the text/plain block above; each starts with "### <set>" */
+  const CODE = {};
+  { let cur = null;
+    for (const line of document.getElementById('ts-snippets').textContent.split('\n')) {
+      const m = line.match(/^### (\w+)/);
+      if (m) { cur = []; (CODE[m[1]] = CODE[m[1]] || []).push(cur); continue; }
+      if (cur) cur.push(line.replace(/\s+$/, ''));
+    }
+    for (const set in CODE) CODE[set] = CODE[set].map(sn => { while (sn.length && !sn[sn.length - 1]) sn.pop(); while (sn.length && !sn[0]) sn.shift(); return sn; });
+  }
+  const SYM_FINGER = {   // US layout: finger for each code symbol, and which Shift to use
+    '(': ['ring', 'Right ring + left Shift'], ')': ['pinky', 'Right pinky + left Shift'], '{': ['pinky', 'Right pinky + left Shift'], '}': ['pinky', 'Right pinky + left Shift'],
+    '[': ['pinky', 'Right pinky'], ']': ['pinky', 'Right pinky'], '<': ['middle', 'Right middle + left Shift'], '>': ['ring', 'Right ring + left Shift'],
+    '=': ['pinky', 'Right pinky'], '+': ['pinky', 'Right pinky + left Shift'], '-': ['pinky', 'Right pinky'], '*': ['middle', 'Right middle + left Shift'],
+    '/': ['pinky', 'Right pinky'], '%': ['index', 'Left index + right Shift'], '!': ['pinky', 'Left pinky + right Shift'], '?': ['pinky', 'Right pinky + left Shift'],
+    '&': ['index', 'Right index + left Shift'], '|': ['pinky', 'Right pinky + left Shift'], '^': ['index', 'Right index + left Shift'],
+    ':': ['pinky', 'Right pinky + left Shift'], ';': ['pinky', 'Right pinky'], ',': ['middle', 'Right middle'], '.': ['ring', 'Right ring'],
+    "'": ['pinky', 'Right pinky'], '"': ['pinky', 'Right pinky + left Shift'], '`': ['pinky', 'Left pinky'], '_': ['pinky', 'Right pinky + left Shift'],
+    '$': ['index', 'Left index + right Shift'], '@': ['ring', 'Left ring + right Shift'], '#': ['middle', 'Left middle + right Shift'], '\\': ['pinky', 'Right pinky']
+  };
+  const CODE_GROUPS = [['(', ')', '{', '}', '[', ']', '<', '>'], ['=', '+', '-', '*', '/', '%', '!', '?', '&', '|', '^'], [':', ';', ',', '.', "'", '"', '`', '_', '$', '@', '#', '\\']];
+  const CODE_SYMS = CODE_GROUPS.flat();
+  const prettyMod = m => /Left|Right/.test(m) ? prettyCode(m) : { Control: 'Ctrl', Shift: 'Shift', Alt: 'Alt', Meta: 'Win' }[m];
+  const sideOf = m => /Left$/.test(m) ? 'L' : 'R';
+  const modWord = m => ({ Control: 'Ctrl', Shift: 'Shift', Alt: 'Alt', Meta: 'Win' })[m.replace(/Left$|Right$/, '')];
+  const handBadge = (h, long) => `<span class="hand h${h}">${long ? (h === 'L' ? 'LEFT' : 'RIGHT') : h}</span>`;
+  const comboHTML = k => { const c = COMBOS[k];   // every modifier names its side: L Ctrl + L Shift + F
+    return c.mods.map(m => `<span class="mod m${sideOf(m)}">${sideOf(m)}\u2009${modWord(m)}</span>`).concat(c.keys.map(prettyCode)).join('<span class="plus">+</span>'); };
+  const RING_L = ['s','2','@','F2'], RING_R = ['l','9','(','F8'];   // home key first, then further and further up
+  const REACH = { s: 'Left ring · home', '2': 'Left ring · 2 rows up', '@': 'Left ring · 2 rows up + right Shift', F2: 'Left ring · F-row',
+    l: 'Right ring · home', '9': 'Right ring · 2 rows up', '(': 'Right ring · 2 rows up + left Shift', F8: 'Right ring · F-row' };
+  const FKEYS = Array.from({ length: 12 }, (_, i) => 'F' + (i + 1));
+  const WORDS = ['room','order','invoice','page','gate','flight','unit','line','box','batch','route','table','seat','floor','case','ticket'];
+
+  /* ------------------------------------------------------------------
+     DRILL MODES. To add a mode, add an entry here.
+     kind 'text': the user types a character stream; gen() returns one token (string).
+     kind 'keys': the user presses discrete keys; gen() returns an array of key names
+                  (matched against KeyboardEvent.key) and accepts(e) says which presses count.
+     ------------------------------------------------------------------ */
+  const MODES = {
+    numbers: {
+      label: 'Number row', tag: '1–0', kind: 'text',
+      keys: ['1','2','3','4','5','6','7','8','9','0'],
+      groups: [['1','2','3','4','5','6','7','8','9','0']],
+      styles: [['digits','Digits'], ['drills','Finger drills'], ['real','Real-world'], ['mixed','With words']],
+      defaults: { style: 'digits', lenType: 'count', time: 30, count: 40, weak: false },
+      countUnit: 'numbers',
+      speed: { unit: 'WPM', label: 'WPM' },
+      second: { label: 'Digits / min', test: c => /\d/.test(c) },
+      keyColor: k => `var(--${FINGER[k][0]})`,
+      keyTitle: k => FINGER[k][1],
+      legend: '<span><i style="background:var(--pinky)"></i>Pinky</span><span><i style="background:var(--ring)"></i>Ring</span><span><i style="background:var(--middle)"></i>Middle</span><span><i style="background:var(--index)"></i>Index</span><span>Red tint = how often you miss that key</span>',
+      note: 'The timer starts on your first keystroke. Speed counts 5 keystrokes as one word. Press <kbd>Tab</kbd> or <kbd>Esc</kbd> to start a new run.',
+      overlay: 'Click here or press any key to keep typing',
+      track: ch => { const k = SHIFTED[ch] || ch; return /^\d$/.test(k) ? k : null; },
+      hint(ch) {
+        if (ch === undefined) return { key: null, html: '' };
+        const k = SHIFTED[ch] || ch;
+        if (FINGER[k]) return { key: k, html: `Next: <b>${ch}</b> · ${FINGER[k][1]}${SHIFTED[ch] ? ' + Shift' : ''}` };
+        return { key: null, html: ch === ' ' ? 'Next: <b>space</b> · thumb' : `Next: <b>${ch}</b>` };
+      },
+      gen(ctx) {
+        const d = ctx.pickKey;
+        const ds = n => Array.from({ length: n }, d).join('');
+        const nonzero = ctx.allowed.filter(k => k !== '0');
+        const nz = n => { const s = ds(n); return s[0] === '0' && nonzero.length ? pick(nonzero) + s.slice(1) : s; };
+        const only = s => s.replace(/\d/g, c => ctx.allowed.includes(c) ? c : d());   // keep formats, swap out removed digits
+        if (ctx.style === 'drills') {
+          const t = rint(0, 2), a = ctx.allowed;
+          if (t === 0) return d().repeat(rint(2, 4));
+          if (t === 1) {
+            if (a.length < 2) return d().repeat(4);
+            if (ctx.weak) return (d() + d()).repeat(2);
+            const i = rint(0, a.length - 1); return (a[i] + a[(i + 1) % a.length]).repeat(2);
+          }
+          const x = d(); return x + d() + x + d();
+        }
+        if (ctx.style === 'real') return only(pick([
+          () => '$' + Number(nz(rint(1, 4))).toLocaleString('en-US') + '.' + ds(2),
+          () => '20' + rint(10, 39) + '-' + String(rint(1, 12)).padStart(2, '0') + '-' + String(rint(1, 28)).padStart(2, '0'),
+          () => nz(3) + '-' + ds(3) + '-' + ds(4),
+          () => String(rint(0, 23)).padStart(2, '0') + ':' + String(rint(0, 59)).padStart(2, '0'),
+          () => rint(1, 99) + '.' + d() + '%',
+          () => nz(5),
+          () => '#' + nz(rint(3, 5)),
+          () => nz(rint(1, 3)) + ',' + ds(3)
+        ])());
+        if (ctx.style === 'mixed') return only(pick([
+          () => pick(WORDS) + ' ' + nz(rint(1, 4)),
+          () => 'SKU-' + nz(4),
+          () => 'v' + rint(1, 9) + '.' + ds(rint(1, 2)),
+          () => pick(WORDS) + ' ' + nz(2) + pick(['a','b','c','']),
+          () => nz(rint(1, 2)) + ' ' + pick(WORDS) + 's'
+        ])());
+        return ds(rint(2, 5));
+      }
+    },
+
+    shift: {
+      label: 'Number row + Shift', tag: '`–0 ~–)', kind: 'text',
+      keys: SHIFT_KEYS,
+      groups: [['~','!','@','#','$','%','^','&','*','(',')'], ['`','1','2','3','4','5','6','7','8','9','0']],   // symbol row sits above its digit, like a keycap
+      stackGroups: true,
+      styles: [['mix','Random mix'], ['pairs','Same-key pairs'], ['alt','Alternating']],
+      defaults: { style: 'mix', lenType: 'count', time: 30, count: 40, weak: false },
+      countUnit: 'groups',
+      speed: { unit: 'WPM', label: 'WPM' },
+      second: { label: 'Symbols / min', test: c => SYMS.includes(c) },
+      keyColor: k => `var(--${FINGER[SHIFTED[k] || k][0]})`,
+      keyTitle: k => SHIFTED[k] ? `${FINGER[SHIFTED[k]][1]} + ${shiftSide(SHIFTED[k])} Shift` : FINGER[k][1],
+      legend: '<span><i style="background:var(--pinky)"></i>Pinky</span><span><i style="background:var(--ring)"></i>Ring</span><span><i style="background:var(--middle)"></i>Middle</span><span><i style="background:var(--index)"></i>Index</span><span>Shift with the opposite hand: right Shift for ~ ! @ # $ %, left Shift for ^ &amp; * ( )</span><span>Red tint = how often you miss that key</span>',
+      note: 'Symbols follow the US English keyboard layout. Press Shift with the hand that is not typing the key. The timer starts on your first keystroke. Press <kbd>Tab</kbd> or <kbd>Esc</kbd> to start a new run.',
+      overlay: 'Click here or press any key to keep typing',
+      track: ch => SHIFT_KEYS.includes(ch) ? ch : null,
+      hint(ch) {
+        if (ch === undefined) return { key: null, html: '' };
+        if (ch === ' ') return { key: null, html: 'Next: <b>space</b> · thumb' };
+        const base = SHIFTED[ch] || ch;
+        if (!FINGER[base]) return { key: null, html: `Next: <b>${ch}</b>` };
+        return { key: ch, html: `Next: <b>${ch}</b> · ${FINGER[base][1]}${SHIFTED[ch] ? ` + ${shiftSide(base)} Shift` : ''}` };
+      },
+      splitAcc(S) {
+        const d = accOf(S, c => /[\d`]/.test(c)), y = accOf(S, c => SYMS.includes(c));
+        return [['Digit accuracy', d === null ? '–' : d + '%'], ['Symbol accuracy', y === null ? '–' : y + '%']];
+      },
+      resultNote(S, r) {
+        const d = accOf(S, c => /[\d`]/.test(c)), y = accOf(S, c => SYMS.includes(c));
+        if (d !== null && y !== null && y < d - 5) return `Symbols (${y}%) are less accurate than digits (${d}%). Press Shift with the opposite hand and hold it until the symbol lands.`;
+        if (r.acc < 95) return 'Accuracy is under 95%. Slow down until each Shift press feels deliberate; speed follows accuracy.';
+        return 'Clean run. Try the Alternating style to practice switching Shift on and off quickly.';
+      },
+      gen(ctx) {
+        const a = ctx.allowed, d = ctx.pickKey;
+        const from = set => { for (let t = 0; t < 8; t++) { const k = d(); if (set.includes(k)) return k; } return pick(set); };
+        if (ctx.style === 'pairs') {
+          const k = d(), base = SHIFTED[k] || k, sym = DIGIT_SYM[base];
+          if (a.includes(base) && a.includes(sym)) { const p = Math.random() < 0.5 ? base + sym : sym + base; return p + p.slice(0, rint(0, 2)); }
+          return k.repeat(rint(2, 3));
+        }
+        const n = rint(3, 6);
+        if (ctx.style === 'alt') {
+          const digs = a.filter(c => /[\d`]/.test(c)), syms = a.filter(c => SYMS.includes(c));
+          if (digs.length && syms.length) { let s = '', sym = Math.random() < 0.5; for (let i = 0; i < n; i++) { s += from(sym ? syms : digs); sym = !sym; } return s; }
+        }
+        return Array.from({ length: n }, d).join('');
+      }
+    },
+
+    ring: {
+      label: 'Ring fingers', tag: '2 F2 · 9 F8', kind: 'keys',
+      keys: [...RING_L, ...RING_R],
+      defaultKeys: ['2','@','F2','9','(','F8'],   // S and L start off; click them on to practise returning home
+      cfgVersion: 2,
+      groups: [RING_L, RING_R],
+      styles: [['reach','Reach & return'], ['both','Both hands'], ['random','Random']],
+      defaults: { style: 'reach', lenType: 'count', time: 60, count: 60, weak: false },
+      countUnit: 'keys',
+      speed: { unit: 'keys/min', label: 'Keys / min' },
+      keyColor: () => 'var(--ring)',
+      keyTitle: k => REACH[k],
+      legend: '<span><i style="background:var(--ring)"></i>Ring finger</span><span>Left ring: 2 / @ → F2. Right ring: 9 / ( → F8. Click S or L on to add returns to the home row.</span><span>Red tint = how often you miss that key</span>',
+      note: 'Keep your ring fingers resting on <kbd>S</kbd> and <kbd>L</kbd> between reaches. A wrong key counts as a miss and you stay on the same key. Uses the US English layout; keep Caps Lock off. <kbd>Esc</kbd> starts a new run.',
+      overlay: 'Click here, then press the highlighted key',
+      touchNote: 'This drill needs a physical keyboard. Connect one to practice ring-finger reaches.',
+      accepts: e => (e.key.length === 1 && e.key !== ' ') || /^F([1-9]|1[0-2])$/.test(e.key),
+      hint: k => k ? { key: k, html: `Next: <b>${k}</b> · ${REACH[k]}` } : { key: null, html: '' },
+      resultNote(S, r) {
+        const side = keys => { let t = 0, n = 0; for (const k of keys) if (S.rtK[k]) { t += S.rtK[k].t; n += S.rtK[k].n; } return n ? t / n : null; };
+        const L = side(RING_L), R = side(RING_R);
+        let msg = '';
+        if (L !== null && R !== null) {
+          const [slow, sv, fv] = L > R ? ['left', L, R] : ['right', R, L];
+          msg = `Your ${slow} ring finger averaged ${Math.round(sv)} ms per key, against ${Math.round(fv)} ms on the other hand. `;
+        }
+        return msg + (r.acc < 90 ? 'Slow down: reach, press, and return to S or L before the next key.' : 'Try the Both hands style, or a timed run of 60 seconds or more.');
+      },
+      gen(ctx) {
+        const a = ctx.allowed, col = k => RING_L.includes(k) ? RING_L : RING_R;
+        const from = set => { for (let t = 0; t < 8; t++) { const k = ctx.pickKey(); if (set.includes(k)) return k; } return pick(set); };
+        if (ctx.style === 'reach') {
+          let t = ctx.pickKey(); const c = col(t), home = c[0];
+          if (a.includes(home)) {                       // home key on: s 2 s, l F8 l
+            if (t === home) { const others = a.filter(k => c.includes(k) && k !== home); if (!others.length) return [t]; t = from(others); }
+            return [home, t, home];
+          }
+          const same = a.filter(k => c.includes(k) && k !== t);   // home key off: move along the column, 2 F2 2, ( 9 (
+          return same.length ? [t, from(same), t] : [t];
+        }
+        if (ctx.style === 'both') {
+          const la = a.filter(k => RING_L.includes(k)), ra = a.filter(k => RING_R.includes(k));
+          if (!la.length || !ra.length) return [ctx.pickKey()];
+          return Math.random() < 0.5 ? [from(la), from(ra)] : [from(ra), from(la)];
+        }
+        return [ctx.pickKey()];
+      }
+    },
+
+    combos: {
+      label: 'Key combos', tag: 'Ctrl Shift Win', kind: 'keys', chords: true, noEnter: true,
+      keys: Object.keys(COMBOS),
+      // Off by default: Win shortcuts (Windows usually takes them first) and same-hand far reaches (Ctrl held while the ring finger stretches to 2, 9, F2, F8)
+      defaultKeys: Object.keys(COMBOS).filter(k => !['winS', 'winAltS', 'lc2', 'rc9', 'lcF2', 'rcF8'].includes(k)),
+      cfgVersion: 2,
+      groups: [['lcsF','lcsD','lcsFD','lc2','lcF2','winS','winAltS'], ['rcsJ','rcsK','rcsJK','rc9','rcF8'], ['bksp','ent']],
+      groupNames: ['Left hand only', 'Right hand only', 'Right pinky'],
+      styles: [['random','Random'], ['hand','Same-hand runs'], ['alt','Alternate hands']],
+      defaults: { style: 'random', lenType: 'count', time: 60, count: 30, weak: false, strict: true },
+      countUnit: 'combos',
+      speed: { unit: 'combos/min', label: 'Combos / min' },
+      keyColor: k => COMBOS[k].hand === 'L' ? 'var(--lhand)' : 'var(--rhand)',
+      keyLabel: k => `${COMBOS[k].hand === 'L' ? 'Left' : 'Right'} ${COMBOS[k].label}`,
+      keyHTML: k => `${handBadge(COMBOS[k].hand)}${comboHTML(k)}`,
+      capClass: k => 'hand' + COMBOS[k].hand,
+      keyTitle: k => `${COMBOS[k].hand === 'L' ? 'Left' : 'Right'} hand: ${COMBOS[k].how}`,
+      capHTML: k => `${handBadge(COMBOS[k].hand, true)}${comboHTML(k)}`,
+      legend: '<span><span class="hand hL">LEFT</span><span class="hand hR">RIGHT</span> = the hand that plays the whole combo. <b class="mod mL">L Ctrl</b> / <b class="mod mR">R Shift</b> = press the key on that side of the keyboard. Off at the start: Win+S and Win+Alt+S (Windows usually takes them first) and Ctrl+2, Ctrl+9, Ctrl+F2, Ctrl+F8 (same-hand far reaches). Click any of them to add it.</span><span>Red tint = how often you miss that combo</span>',
+      note: 'Hold the modifiers with the same hand as the key, then press the key. A wrong key, or Ctrl/Shift on the wrong side, counts as a miss and the reason shows under the keys. If your browser or Windows grabs a combo, press <b>Skip combo</b> or leave it out below. <kbd>Esc</kbd> starts a new run.',
+      overlay: 'Click here, then press the highlighted combo',
+      touchNote: 'This drill needs a physical keyboard. Connect one to practice key combinations.',
+      hint: k => k ? { key: k, html: `Next: <b>${comboHTML(k)}</b> · ${handBadge(COMBOS[k].hand, true)}${COMBOS[k].how}` } : { key: null, html: '' },
+      resultNote(S, r) {
+        const side = h => { let t = 0, n = 0; for (const k in S.rtK) if (COMBOS[k] && COMBOS[k].hand === h && COMBOS[k].mods.length) { t += S.rtK[k].t; n += S.rtK[k].n; } return n ? t / n : null; };
+        const L = side('L'), R = side('R');
+        const msg = L !== null && R !== null ? `Left-hand combos averaged ${Math.round(L)} ms, right-hand ${Math.round(R)} ms. ` : '';
+        return msg + (r.acc < 90 ? 'Settle the modifiers first, then press the key. The red line under the keys tells you what went wrong.' : 'Clean run. Try Alternate hands to practice switching sides.');
+      },
+      gen(ctx) {
+        const a = ctx.allowed, L = a.filter(k => COMBOS[k].hand === 'L'), R = a.filter(k => COMBOS[k].hand === 'R');
+        const from = set => { for (let t = 0; t < 8; t++) { const k = ctx.pickKey(); if (set.includes(k)) return k; } return pick(set); };
+        if (ctx.style === 'hand') { const t = ctx.pickKey(), set = COMBOS[t].hand === 'L' ? L : R; return [t, from(set), from(set)].slice(0, rint(2, 3)); }
+        if (ctx.style === 'alt' && L.length && R.length) return Math.random() < 0.5 ? [from(L), from(R)] : [from(R), from(L)];
+        return [ctx.pickKey()];
+      }
+    },
+
+    code: {
+      label: 'TypeScript', tag: '{ } => <T>', kind: 'text', code: true, readonlyKeys: true, autoGrid: 44, noWeak: true,
+      keys: CODE_SYMS,
+      groups: CODE_GROUPS,
+      groupNames: ['Brackets', 'Operators', 'Punctuation'],
+      guideTitle: 'Symbols',
+      guideHint: 'Red tint shows how often you miss each symbol.',
+      styles: [['mixed','Mixed'], ['types','Types'], ['functions','Functions'], ['classes','Classes'], ['async','Async']],
+      defaults: { style: 'mixed', lenType: 'count', time: 60, count: 20, weak: false, autoClose: [] },
+      countUnit: 'lines',
+      speed: { unit: 'WPM', label: 'WPM' },
+      second: { label: 'Symbols / min', test: c => CODE_SYMS.includes(c) },
+      keyColor: k => `var(--${SYM_FINGER[k][0]})`,
+      keyTitle: k => SYM_FINGER[k][1],
+      keyHTML: k => esc(k),
+      legend: '<span><i style="background:var(--pinky)"></i>Pinky</span><span><i style="background:var(--ring)"></i>Ring</span><span><i style="background:var(--middle)"></i>Middle</span><span><i style="background:var(--index)"></i>Index</span><span>Hover a symbol for its finger and Shift side (US layout)</span>',
+      note: 'Type the code exactly as shown. Indentation is filled in for you, so start each line at its first character. <kbd>Tab</kbd> does nothing here; <kbd>Esc</kbd> starts a new run. Symbols follow the US English layout.',
+      overlay: 'Click here or press any key to keep typing',
+      track: ch => CODE_SYMS.includes(ch) ? ch : null,
+      hint(ch) {
+        if (ch === undefined) return { key: null, html: '' };
+        if (ch === ' ') return { key: null, html: 'Next: <b>space</b> · thumb' };
+        const f = SYM_FINGER[ch];
+        return { key: f ? ch : null, html: `Next: <b>${esc(ch)}</b>${f ? ' · ' + f[1] : ''}` };
+      },
+      resultNote(S, r) {
+        const sym = accOf(S, c => CODE_SYMS.includes(c));
+        if (r.acc < 95) return `Accuracy is ${Math.round(r.acc)}%${sym !== null ? ` (symbols ${sym}%)` : ''}. In code every typo is a bug: slow down on brackets and operators until they come without looking.`;
+        return `Clean run${sym !== null ? `, symbols at ${sym}%` : ''}. Try another snippet set or a longer run.`;
+      },
+      gen(ctx) {   // returns one snippet as an array of lines
+        const pool = ctx.style === 'mixed' ? Object.values(CODE).flat() : CODE[ctx.style];
+        let sn = pick(pool);
+        for (let t = 0; t < 4 && pool.length > 1 && sn === ctx.lastSnippet; t++) sn = pick(pool);
+        ctx.lastSnippet = sn;
+        return sn;
+      }
+    },
+
+    fkeys: {
+      label: 'Function keys', tag: 'F1–F12', kind: 'keys',
+      keys: FKEYS,
+      groups: [FKEYS.slice(0, 4), FKEYS.slice(4, 8), FKEYS.slice(8, 12)],
+      styles: [['random','Random'], ['runs','Neighbor runs']],
+      defaults: { style: 'random', lenType: 'count', time: 30, count: 50, weak: false },
+      countUnit: 'keys',
+      speed: { unit: 'keys/min', label: 'Keys / min' },
+      keyColor: () => 'transparent',
+      keyTitle: k => { const n = +k.slice(1); return `Group ${Math.ceil(n / 4)}, key ${((n - 1) % 4) + 1}`; },
+      legend: '<span>Three groups of four: F1–F4, F5–F8, F9–F12. Find keys by the gaps between groups.</span><span>Red tint = how often you miss that key</span>',
+      note: 'Press the highlighted key. A wrong key counts as a miss and you stay on the same key. On a Mac, hold <kbd>fn</kbd> unless your F-keys are set to work as standard function keys; macOS may still keep some for itself (F11 shows the desktop by default). If your browser or computer reacts to a key, click that key below to leave it out. <kbd>Esc</kbd> starts a new run.',
+      overlay: 'Click here, then press the highlighted key',
+      touchNote: 'This drill needs a physical keyboard with F1–F12 keys. Connect one, or use the Number row drill.',
+      accepts: e => /^F([1-9]|1[0-2])$/.test(e.key),
+      hint(k) {
+        if (!k) return { key: null, html: '' };
+        const n = +k.slice(1), g = Math.ceil(n / 4);
+        return { key: k, html: `Next: <b>${k}</b> · group ${g} (F${g * 4 - 3}–F${g * 4}), key ${((n - 1) % 4) + 1}` };
+      },
+      gen(ctx) {
+        const a = ctx.allowed;
+        if (ctx.style === 'runs' && a.length > 1) {
+          const n = rint(2, Math.min(4, a.length));
+          const i = a.indexOf(ctx.pickKey());
+          const start = Math.max(0, Math.min(i - rint(0, n - 1), a.length - n));
+          const run = a.slice(start, start + n);
+          return Math.random() < 0.5 ? run : run.reverse();
+        }
+        return [ctx.pickKey()];
+      }
+    }
+  };
+
+  /* ---------- saved data (with migration from the first version) ---------- */
+  let settings = store.get('settings2', null);
+  if (!settings) {
+    settings = { mode: 'numbers', modes: {} };
+    const old = store.get('settings', null);
+    if (old) settings.modes.numbers = { style: old.mode, time: old.secs, weak: !!old.weak };
+  }
+  if (!MODES[settings.mode]) settings.mode = 'numbers';
+  let keyStats = store.get('keyStats2', null);
+  if (!keyStats) { const old = store.get('keyStats', {}) || {}; keyStats = { numbers: {} }; for (const k in old) if (/^\d$/.test(k)) keyStats.numbers[k] = old[k]; }
+  let history = store.get('history2', null);
+  if (!history) history = (store.get('history', []) || []).map(h => ({ at: h.at, mode: 'numbers', style: h.mode, len: h.secs + ' s', speed: h.wpm, unit: 'WPM', acc: h.acc }));
+  const saveSettings = () => store.set('settings2', settings);
+
+  function cfgOf(id) {
+    const m = MODES[id];
+    const saved = Object.assign({}, settings.modes[id] || {});
+    if (id === 'shift' && !saved.hasBacktickKeys) { if (saved.keys) saved.keys = [...saved.keys, '`', '~']; saved.hasBacktickKeys = true; }
+    if (m.cfgVersion && saved.cfgV !== m.cfgVersion) { delete saved.keys; saved.cfgV = m.cfgVersion; }   // reset keys when a drill's default key set changes
+    const c = Object.assign({}, m.defaults, { keys: (m.defaultKeys || m.keys).slice(), enter: true }, saved);
+    c.keys = m.keys.filter(k => c.keys.includes(k));
+    if (m.noEnter) c.enter = false;
+    if (!c.keys.length) c.keys = m.keys.slice();
+    if (!m.styles.some(s => s[0] === c.style)) c.style = m.defaults.style;
+    settings.modes[id] = c;
+    return c;
+  }
+  const LIMITS = { time: [5, 600, 5], count: [5, 500, 5] };
+
+  // Weighted key picker over the enabled keys; "weak keys" favours keys with a high miss rate.
+  function makeCtx() {
+    const allowed = M.keys.filter(k => C.keys.includes(k));
+    const stats = keyStats[modeId] || {};
+    const w = allowed.map(k => { const emphasis = modeId === 'shift' && (k === '`' || k === '~') ? 4 : 1; if (!C.weak) return emphasis; const s = stats[k] || { hits: 0, errs: 0 }; return emphasis * ((s.errs + 1) / (s.hits + 4) + 0.04); });
+    const total = w.reduce((a, b) => a + b, 0);
+    const pickKey = () => { let r = Math.random() * total; for (let i = 0; i < allowed.length; i++) { r -= w[i]; if (r <= 0) return allowed[i]; } return allowed[allowed.length - 1]; };
+    return { allowed, pickKey, style: C.style, weak: C.weak };
+  }
+
+  /* ---------- run engine ---------- */
+  let modeId, M, C, S, spans = [];
+  const textEl = $('text'), input = $('hidden'), tape = $('tape');
+  const pos = () => M.kind === 'text' ? S.typed.length : S.idx;
+
+  function newRun() {
+    clearInterval(S && S.timer);
+    S = { ctx: makeCtx(), started: false, done: false, t0: 0, tEnd: 0, endAt: 0, keys: 0, good: 0, hits: {}, errs: {}, timer: null,
+          text: '', typed: '', ends: [], seq: [], idx: 0, missed: new Set(), last: 0, rt: 0, rtN: 0, rtK: {}, sinceEnter: 0, nextEnter: rint(3, 5), autos: [], posOf: new Map(), snipN: 0, lineAt: [], lineN: 0, ghost: null };
+    textEl.innerHTML = ''; spans = [];
+    textEl.className = 'text' + (M.kind === 'keys' ? ' caps' : '') + (M.chords ? ' chords' : '');
+    $('why').textContent = '';
+    textEl.style.transform = 'translateY(0)';
+    input.value = '';
+    extend(C.lenType === 'count' ? C.count : (M.kind === 'text' ? 60 : 120));
+    tape.classList.remove('typing');
+    tape.classList.toggle('code', !!M.code); textEl.classList.toggle('code', !!M.code);
+    document.body.classList.remove('running');
+    const partial = M.kind === 'text' && C.keys.length < M.keys.length && (C.style === 'real' || C.style === 'mixed');
+    $('modeNote').innerHTML = M.note + (partial ? ' With some digits left out, dates, times and prices use only your chosen digits, so they won\u2019t always be real values.' : '') + (C.enter ? ' Press <kbd>Enter</kbd> wherever you see \u23ce.' : '') + (M.code && (C.autoClose || []).length ? ' Closing brackets and quotes with a dotted underline are filled in for you: once you type the opening one, a dimmed copy rides right after your cursor, and the closer always stays visible at its place.' : '');
+    paintRange(0, 1);
+    updateMeters();
+    if (M.kind === 'keys' && TOUCH) { input.blur(); $('overlay').textContent = M.touchNote; $('overlay').hidden = false; return; }
+    $('overlay').textContent = M.overlay;
+    focusInput();
+  }
+  function moreText(n) { if (M.code) appendCode(codeLines(n)); else appendText(Array.from({ length: n }, () => M.gen(S.ctx))); }
+  function extend(n) { if (M.kind === 'text') moreText(n); else appendKeys(n); }
+  const AC_PAIRS = { br: ['(', '[', '{'], q: ["'", '"'], bt: ['`'], ang: ['<'] };
+  /* Which closing brackets/quotes an editor would have typed for you. Returns one boolean array per line. */
+  function autoMask(lines, openers) {
+    const text = lines.join('\n'), skip = new Array(text.length).fill(-1);   // -1 = typed; otherwise the opener's offset
+    const CLOSE = { '(': ')', '[': ']', '{': '}', '<': '>' };
+    const stack = [], top = () => stack[stack.length - 1];
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i], t = top();
+      if (t && t.q) {                                   // inside a string
+        if (c === '\\') { i++; continue; }
+        if (t.q === '`' && c === '$' && text[i + 1] === '{') { stack.push({ ch: '{', at: i + 1 }); i++; continue; }   // ${ … } is code again
+        if (c === t.q) { stack.pop(); if (openers.has(c)) skip[i] = t.at; }
+        continue;
+      }
+      if (c === "'" || c === '"' || c === '`') { stack.push({ q: c, at: i }); continue; }
+      if (c === '(' || c === '[' || c === '{') { stack.push({ ch: c, at: i }); continue; }
+      if (c === '<') { if (/[^\s=<]/.test(text[i + 1] || ' ')) stack.push({ ch: '<', at: i }); continue; }   // Array<T>, not a < b
+      if (c === '>' && (text[i - 1] === '=' || text[i + 1] === '=')) continue;                        // => and >=
+      if (')]}>'.includes(c)) {
+        if (c !== '>') while (top() && top().ch === '<') stack.pop();   // drop a '<' that was a comparison after all
+        const o = top();
+        if (o && o.ch && CLOSE[o.ch] === c) { stack.pop(); if (openers.has(o.ch)) skip[i] = o.at; }
+      }
+    }
+    const out = []; let at = 0;
+    for (const l of lines) { out.push(skip.slice(at, at + l.length)); at += l.length + 1; }
+    return out;
+  }
+  function codeLines(n) {   // whole snippets until n non-blank lines (the last one may be cut short)
+    const out = []; let count = 0;
+    const openers = new Set((C.autoClose || []).flatMap(g => AC_PAIRS[g] || []));
+    while (count < n) {
+      if (out.length || S.text.length) out.push({ line: '', mask: [] });
+      const sn = M.gen(S.ctx), masks = openers.size ? autoMask(sn, openers) : sn.map(() => null), sid = ++S.snipN;
+      let base = 0;
+      for (let k = 0; k < sn.length; k++) { if (count >= n) break; out.push({ line: sn[k], mask: masks[k], base, sid }); base += sn[k].length + 1; if ([...sn[k]].some((ch, i) => ch.trim() && !(masks[k] && masks[k][i] >= 0))) count++; }   // count only lines with something to type
+    }
+    return out;
+  }
+  function appendCode(lines) {
+    const frag = document.createDocumentFragment();
+    for (const { line, mask, base, sid } of lines) {
+      const ln = S.lineN++;
+      const ind = line.match(/^\s*/)[0], body = line.slice(ind.length);
+      if (ind) frag.appendChild(mk('ind', ind.replace(/ /g, '·')));   // indentation is shown but filled in for you
+      let typed = 0;
+      for (let i = 0; i < body.length; i++) {
+        const ch = body[i];
+        if (mask && mask[ind.length + i] >= 0) {   // closer the editor types for you: shows up once its opener is typed
+          const a = mk('auto', ch), o = S.posOf.get(sid + ':' + mask[ind.length + i]);
+          a._at = S.text.length; a._open = o; frag.appendChild(a); S.autos.push(a); continue;
+        }
+        if (sid) S.posOf.set(sid + ':' + (base + ind.length + i), S.text.length);   // closer the editor types for you
+        const s = mk(ch === ' ' ? 'c sp' : 'c', ch); frag.appendChild(s); spans.push(s); S.text += ch; S.lineAt.push(ln); typed++;
+      }
+      if (typed && C.enter) { const s = mk('c sp ent', ENTER); frag.appendChild(s); spans.push(s); S.text += ENTER; S.lineAt.push(ln); }
+      frag.appendChild(document.createElement('br'));
+      if (typed) S.ends.push(S.text.length);
+    }
+    textEl.appendChild(frag);
+  }
+
+  function appendText(tokens) {
+    const frag = document.createDocumentFragment();
+    for (const tok of tokens) {
+      if (!C.enter && S.text.length) { const s = mk('c sp', ' '); frag.append(s, '​'); spans.push(s); S.text += ' '; }
+      const w = document.createElement('span'); w.className = 'w';
+      for (const ch of tok) { const s = mk('c', ch); w.appendChild(s); spans.push(s); S.text += ch; }
+      if (C.enter) { const s = mk('c sp ent', ENTER); w.appendChild(s); spans.push(s); S.text += ENTER; }   // Enter closes every group
+      frag.appendChild(w); if (C.enter) frag.append(' ');
+      S.ends.push(S.text.length);
+    }
+    textEl.appendChild(frag);
+  }
+  function pushCap(k, frag) {
+    const s = mk(k === 'Enter' ? 'cap ent' : 'cap', k === 'Enter' ? '⏎ Enter' : k);
+    if (M.capHTML && k !== 'Enter') { s.innerHTML = M.capHTML(k); s.classList.add(M.capClass(k)); }
+    frag.append(s, '​'); spans.push(s); S.seq.push(k);
+  }
+  function appendKeys(n) {
+    const frag = document.createDocumentFragment();
+    let added = 0;
+    while (added < n) {
+      let tok = M.gen(S.ctx);
+      for (let t = 0; t < 3 && S.ctx.allowed.length > 1 && tok[0] === S.seq[S.seq.length - 1]; t++) tok = M.gen(S.ctx);
+      if (tok.length > 1 && tok[0] === S.seq[S.seq.length - 1]) tok = tok.slice(1);
+      for (const k of tok) { if (added >= n) break; pushCap(k, frag); added++; S.sinceEnter++; }
+      if (C.enter && (S.sinceEnter >= S.nextEnter || (added >= n && C.lenType === 'count'))) {   // Enter after every 3–5 keys, and to finish
+        pushCap('Enter', frag); S.sinceEnter = 0; S.nextEnter = rint(3, 5);
+      }
+    }
+    textEl.appendChild(frag);
+  }
+
+  function paintRange(from, to) {
+    const p = pos();
+    for (let i = Math.max(0, from); i < Math.min(spans.length, to); i++) {
+      const s = spans[i];
+      if (M.kind === 'text') {
+        s.classList.toggle('ok', i < p && S.typed[i] === S.text[i]);
+        s.classList.toggle('bad', i < p && S.typed[i] !== S.text[i]);
+      } else {
+        s.classList.toggle('ok', i < p && !S.missed.has(i));
+        s.classList.toggle('miss', i <= p && S.missed.has(i));
+      }
+      s.classList.toggle('cur', i === p && !S.done);
+    }
+    if (S.autos.length) paintAutos(p);
+    scrollToCaret();
+    showNext();
+  }
+  /* Auto-closed characters: dim at their place until reached, bright once passed, and while you type inside
+     a pair on the same line they travel right after the cursor, as in an editor. */
+  function paintAutos(p) {
+    const cur = spans[p], line = S.lineAt[p], g = [];
+    for (const a of S.autos) {
+      const ghosted = !S.done && !!cur && a._open !== undefined && a._open < p && p < a._at && S.lineAt[a._open] === line;
+      a.classList.toggle('past', a._at <= p);
+      a.classList.toggle('ghosted', ghosted);
+      if (ghosted) g.push(a);
+    }
+    if (!S.ghost) S.ghost = mk('ghost', '');
+    if (g.length) {
+      g.sort((x, y) => y._open - x._open);   // innermost closer first: foo(bar[| ])
+      S.ghost.textContent = g.map(a => a.textContent).join('');
+      cur.before(S.ghost); textEl.classList.add('hasghost');
+    } else { S.ghost.remove(); textEl.classList.remove('hasghost'); }
+  }
+  function scrollToCaret() {
+    const cur = spans[Math.min(pos(), spans.length - 1)]; if (!cur) return;
+    const lh = parseFloat(getComputedStyle(textEl).lineHeight) || 1;
+    const line = Math.floor((cur.offsetTop - textEl.offsetTop + 2) / lh);
+    textEl.style.transform = `translateY(${-Math.max(0, line - (M.code ? 2 : 1)) * lh}px)`;
+  }
+
+  function onInput() {
+    if (M.kind !== 'text' || S.done) { input.value = M.kind === 'text' ? S.typed : ''; return; }
+    const v = input.value, prev = S.typed;
+    if (!S.started && v.length > 0) start();
+    let p = 0; const m = Math.min(v.length, prev.length);
+    while (p < m && v[p] === prev[p]) p++;
+    for (let i = p; i < v.length; i++) {
+      const exp = S.text[i], k = exp === undefined ? null : exp === ENTER ? 'Enter' : M.track(exp);
+      S.keys++;
+      if (k) S.hits[k] = (S.hits[k] || 0) + 1;
+      if (v[i] === exp) S.good++; else if (k) S.errs[k] = (S.errs[k] || 0) + 1;
+    }
+    S.typed = v;
+    paintRange(p, Math.max(prev.length, v.length) + 1);
+    if (C.lenType === 'count') { if (v.length >= S.text.length) return finish(); }
+    else if (S.text.length - v.length < 80) { const n = spans.length; moreText(30); paintRange(n, spans.length); }
+    updateMeters();
+  }
+
+  function pressKey(k) {
+    if (S.done) return;
+    const now = performance.now();
+    if (!S.started) { start(); S.last = now; }
+    const exp = S.seq[S.idx];
+    S.keys++;
+    if (k === exp) {
+      S.good++;
+      if (S.idx > 0) { const dt = now - S.last; S.rt += dt; S.rtN++; const r = S.rtK[exp] || (S.rtK[exp] = { t: 0, n: 0 }); r.t += dt; r.n++; }
+      S.last = now;
+      S.hits[exp] = (S.hits[exp] || 0) + 1;
+      S.idx++;
+      paintRange(S.idx - 1, S.idx + 1);
+      if (C.lenType === 'count') { if (S.idx >= S.seq.length) return finish(); }
+      else if (S.seq.length - S.idx < 40) { const n = spans.length; appendKeys(60); paintRange(n, spans.length); }
+    } else {
+      if (!S.missed.has(S.idx)) { S.missed.add(S.idx); S.errs[exp] = (S.errs[exp] || 0) + 1; }
+      const s = spans[S.idx]; s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake');
+      const ke = keyEls[k]; if (ke) { ke.classList.add('wrong'); setTimeout(() => ke.classList.remove('wrong'), 250); }
+      paintRange(S.idx, S.idx + 1);
+    }
+    updateMeters();
+  }
+
+  function start() {
+    S.started = true; S.t0 = performance.now();
+    document.body.classList.add('running');
+    tape.classList.add('typing');
+    S.timer = setInterval(tick, 100);
+  }
+  const elapsed = () => S.started ? ((S.done ? S.tEnd : performance.now()) - S.t0) / 1000 : 0;
+  function tick() { updateMeters(); if (C.lenType === 'time' && elapsed() >= C.time) finish(); }
+
+  function calc() {
+    const el = C.lenType === 'time' ? Math.min(elapsed(), C.time) : elapsed();
+    const min = Math.max(el, 1) / 60;
+    const r = { el, acc: S.keys ? (S.good / S.keys) * 100 : 100 };
+    if (M.kind === 'text') {
+      let correct = 0, digits = 0;
+      for (let i = 0; i < S.typed.length; i++) if (S.typed[i] === S.text[i]) { correct++; if (M.second.test(S.text[i])) digits++; }
+      Object.assign(r, { correct, speed: S.started ? correct / 5 / min : 0, second: S.started ? digits / min : 0, raw: S.started ? S.keys / 5 / min : 0 });
+    } else {
+      Object.assign(r, { speed: S.started ? S.good / min : 0, second: S.rtN ? S.rt / S.rtN : 0 });
+    }
+    return r;
+  }
+  function left() {
+    if (M.kind === 'keys') return S.seq.slice(S.idx).filter(k => k !== 'Enter').length;
+    const n = S.typed.length; let done = 0;
+    for (const e of S.ends) if (n >= e) done++;
+    return Math.max(0, S.ends.length - done);
+  }
+  function updateMeters() {
+    const r = calc();
+    $('m0').textContent = C.lenType === 'time' ? Math.max(0, Math.ceil(C.time - elapsed())) : left();
+    const warm = S.started && !S.done && elapsed() < 2;
+    $('m1').textContent = warm ? '–' : Math.round(r.speed);
+    $('m2').textContent = M.kind === 'text' ? (warm ? '–' : Math.round(r.second)) : (r.second ? Math.round(r.second) : '–');
+    $('m3').textContent = Math.round(r.acc) + '%';
+  }
+
+  const lenLabel = () => C.lenType === 'time' ? `${C.time} s` : `${C.count} ${M.countUnit}`;
+  const styleLabel = (m, id) => (MODES[m].styles.find(s => s[0] === id) || [id, id])[1];
+
+  function finish() {
+    if (S.done) return;
+    S.done = true; S.tEnd = performance.now(); clearInterval(S.timer);
+    document.body.classList.remove('running');
+    tape.classList.remove('typing');
+    const r = calc();
+    const ks = keyStats[modeId] || (keyStats[modeId] = {});
+    for (const k of [...M.keys, 'Enter']) {
+      if (!S.hits[k] && !S.errs[k]) continue;
+      const s = ks[k] || { hits: 0, errs: 0 };
+      s.hits += S.hits[k] || 0; s.errs += S.errs[k] || 0; ks[k] = s;
+    }
+    store.set('keyStats2', keyStats);
+    const entry = { at: Date.now(), mode: modeId, style: C.style, len: lenLabel(), speed: +r.speed.toFixed(1), unit: M.speed.unit, acc: +r.acc.toFixed(1), enter: C.enter, ac: (C.autoClose || []).join() };
+    const best = history.reduce((m, h) => h.mode === modeId && h.style === C.style && h.len === entry.len && !!h.enter === C.enter && (h.ac || '') === entry.ac ? Math.max(m, h.speed) : m, 0);
+    history.unshift(entry);
+    const per = {}; history = history.filter(h => (per[h.mode] = (per[h.mode] || 0) + 1) <= 100);   // keep 100 runs per drill
+    store.set('history2', history);
+    updateMeters();
+    paintRange(pos() - 1, pos() + 1);
+    renderResult(r, entry, best); renderHistory(); renderHeat();
+    S.endAt = performance.now();
+    if (lastNext) { lastNext.classList.remove('next'); lastNext = null; }
+    $('finger').innerHTML = C.enter || M.chords ? 'Run finished. Press <b>Esc</b> for a new run.' : 'Run finished. Press <b>Enter</b> or <b>Esc</b> for a new run.';
+  }
+
+  /* ---------- results & history ---------- */
+  function topMissed() { return [...M.keys, 'Enter'].filter(k => S.errs[k]).sort((a, b) => S.errs[b] - S.errs[a]).slice(0, 3); }
+  function renderResult(r, entry, best) {
+    const el = $('result'); el.className = 'result';
+    const misses = topMissed();
+    const keyName = k => M.keyLabel && k !== 'Enter' ? M.keyLabel(k) : k;
+    const missTxt = misses.length ? misses.map(k => `${keyName(k)}${M.chords ? ' ' : ''}×${S.errs[k]}`).join(M.chords ? ', ' : ' ') : 'none';
+    let big, kv, note;
+    if (M.kind === 'text') {
+      big = [[Math.round(r.speed), 'WPM'], [Math.round(r.acc) + '%', 'Accuracy'], [Math.round(r.second), M.second.label]];
+      kv = [['Raw WPM', Math.round(r.raw)], ['Keystrokes', S.keys], ['Mistakes', S.keys - S.good], ['Style', styleLabel(modeId, C.style)], ['Length', `${entry.len} · ${Math.round(r.el)} s`], ['Most missed', missTxt]];
+      if (M.splitAcc) kv.splice(0, 2, ...M.splitAcc(S));
+      if (r.acc < 95) note = 'Accuracy is under 95%. Slow down a little until reaches feel automatic; speed follows accuracy.';
+      else if (r.speed >= 50) note = 'Fast and clean. Try a longer run or the Real-world style to test endurance with punctuation.';
+      else if (r.speed >= 30) note = 'Solid digit speed. 30–50 WPM on numbers is a good working range for most people.';
+      else note = 'Good accuracy. Keep your fingers anchored on the home row and reach straight up to build speed.';
+      const custom = M.resultNote && M.resultNote(S, r); if (custom) note = custom;
+    } else {
+      const slow = Object.entries(S.rtK).map(([k, v]) => [k, v.t / v.n]).sort((a, b) => b[1] - a[1])[0];
+      big = [[Math.round(r.speed), M.speed.label], [Math.round(r.acc) + '%', 'Accuracy'], [r.second ? Math.round(r.second) : '–', M.chords ? 'Avg ms / combo' : 'Avg ms / key']];
+      kv = [[M.chords ? 'Combos done' : 'Correct presses', S.good], ['Wrong presses', S.keys - S.good], ['Style', styleLabel(modeId, C.style)], ['Length', `${entry.len} · ${Math.round(r.el)} s`], ['Most missed', missTxt], [M.chords ? 'Slowest combo' : 'Slowest key', slow ? `${keyName(slow[0])} · ${Math.round(slow[1])} ms` : '–']];
+      if (r.acc < 90) note = 'Quite a few wrong presses. Find each key from the gaps between the groups before pressing, then build speed.';
+      else if (r.second > 1200) note = 'Most keys took over a second. Practice fewer keys (click some off below) until you can find them without looking, then add the rest back.';
+      else note = 'Good. Try Neighbor runs or a longer run to make the reaches automatic.';
+      const custom = M.resultNote && M.resultNote(S, r); if (custom) note = custom;
+    }
+    if (best && entry.speed > best) note = `New best for ${styleLabel(modeId, C.style)} · ${entry.len} (previous ${best.toFixed(1)} ${M.speed.unit}). ` + note;
+    el.innerHTML = `<div class="big">${big.map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>
+      <dl class="kv">${kv.map(([l, v]) => `<div><dt>${l}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+      <p class="note">${note}</p>`;
+  }
+  function resetResult() {
+    const el = $('result'); el.className = 'empty';
+    el.textContent = M.kind === 'text' ? 'Finish a run to see your speed, accuracy and the keys you missed most.' : 'Finish a run to see keys per minute, accuracy, average time per key and your slowest key.';
+  }
+
+  function renderHistory() {
+    const el = $('history');
+    const list = history.filter(h => h.mode === modeId);
+    $('clear').hidden = !list.length && !Object.keys(keyStats[modeId] || {}).length;
+    if (!list.length) { el.className = 'empty'; el.textContent = `Your recent ${M.label.toLowerCase()} runs will be listed here, with a speed trend line.`; return; }
+    el.className = 'panel';
+    const same = list.filter(h => h.style === C.style && h.len === lenLabel() && !!h.enter === C.enter && (h.ac || '') === (C.autoClose || []).join());
+    const pts = same.slice(0, 20).reverse();
+    let spark = `<p class="note">The trend line appears after two ${styleLabel(modeId, C.style)} runs of ${lenLabel()}.</p>`;
+    if (pts.length > 1) {
+      const W = 300, H = 70, P = 6, max = Math.max(...pts.map(p => p.speed)) * 1.1 || 1;
+      const xy = pts.map((p, i) => [P + i * (W - 2 * P) / (pts.length - 1), H - P - (p.speed / max) * (H - 2 * P)]);
+      const d = xy.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+      const last = xy[xy.length - 1];
+      spark = `<p class="note">${M.speed.label} trend · ${styleLabel(modeId, C.style)} · ${lenLabel()}</p><svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${M.speed.label} over the last ${pts.length} runs">
+        <line x1="0" x2="${W}" y1="${H - P}" y2="${H - P}" stroke="var(--line)" stroke-width="1"/>
+        <path d="${d} L ${last[0]} ${H - P} L ${P} ${H - P} Z" fill="var(--accent)" fill-opacity="0.12"/>
+        <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      </svg>`;
+    }
+    const rows = list.slice(0, 8).map(h => {
+      const d = new Date(h.at);
+      return `<tr><td>${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</td>
+        <td>${styleLabel(h.mode, h.style)} · ${h.len}${h.enter ? ' · \u23ce' : ''}${h.ac ? ' · auto-close' : ''}</td><td class="num">${Math.round(h.speed)}</td><td class="num">${Math.round(h.acc)}%</td></tr>`;
+    }).join('');
+    el.innerHTML = spark + `<div class="tablewrap"><table><thead><tr><th>When</th><th>Drill</th><th class="num">${M.speed.label}</th><th class="num">Acc</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+
+  /* ---------- key selector / guide ---------- */
+  let keyEls = {}, lastNext = null;
+  function renderGuide() {
+    const row = $('row'); row.innerHTML = ''; keyEls = {}; lastNext = null;
+    row.className = 'row' + (M.chords ? ' chordrow' : '') + (M.readonlyKeys ? ' readonly' : '');
+    $('guideTitle').textContent = M.guideTitle || 'Keys in this drill';
+    $('guideTxt').textContent = M.guideHint || 'Click a key to leave it out or add it back.';
+    M.groups.forEach((g, gi) => {
+      const grp = document.createElement('div'); grp.className = 'grp';
+      grp.style.gridTemplateColumns = `repeat(${g.length}, minmax(0, 1fr))`;
+      grp.style.flex = M.stackGroups ? '1 1 calc(100% - 110px)' : `${g.length} 1 ${g.length * 40}px`;
+      if (M.chords || M.autoGrid) { grp.style.gridTemplateColumns = `repeat(auto-fill, minmax(${M.autoGrid || 150}px, 1fr))`; grp.style.flex = '1 1 100%'; }
+      if (M.groupNames) { const lab = document.createElement('div'); lab.className = 'glabel'; lab.textContent = M.groupNames[gi]; grp.appendChild(lab); }
+      g.forEach(k => {
+        const b = document.createElement('button');
+        b.className = 'key'; b.type = 'button'; b.dataset.k = k;
+        b.style.setProperty('--f', M.keyColor(k));
+        b.innerHTML = `<div class="heat"></div><span>${M.keyHTML ? M.keyHTML(k) : M.keyLabel ? M.keyLabel(k) : k}</span>`;
+        grp.appendChild(b); keyEls[k] = b;
+      });
+      row.appendChild(grp);
+      if (M.stackGroups && gi === 0) { const sp = document.createElement('div'); sp.className = 'grp spacer'; row.appendChild(sp); }
+    });
+    if (!M.noEnter) {
+      const eg = document.createElement('div'); eg.className = 'grp enter';   // Enter key: toggles the Enter requirement
+      const eb = document.createElement('button');
+      eb.className = 'key'; eb.type = 'button'; eb.dataset.k = 'Enter'; eb.style.setProperty('--f', 'var(--pinky)');
+      eb.innerHTML = '<div class="heat"></div><span>\u23ce Enter</span>';
+      eg.appendChild(eb); row.appendChild(eg); keyEls.Enter = eb;
+    }
+    $('legend').innerHTML = M.legend;
+    syncKeys();
+  }
+  function syncKeys() {
+    for (const k in keyEls) {
+      const on = k === 'Enter' ? C.enter : C.keys.includes(k);
+      keyEls[k].setAttribute('aria-pressed', on);
+      keyEls[k].setAttribute('aria-label', `${M.keyLabel && k !== 'Enter' ? M.keyLabel(k) : k}, ${on ? 'included' : 'left out'}`);
+    }
+    $('allKeys').hidden = C.keys.length === M.keys.length;
+  }
+  function renderHeat() {
+    const stats = keyStats[modeId] || {};
+    for (const k in keyEls) {
+      const s = stats[k], rate = s && s.hits ? Math.min(1, s.errs / s.hits) : 0;
+      keyEls[k].querySelector('.heat').style.opacity = Math.min(0.45, rate * 3).toFixed(2);
+      keyEls[k].title = (k === 'Enter' ? 'Right pinky' : M.keyTitle(k)) + (s && s.hits ? ` · missed ${(rate * 100).toFixed(1)}% of ${s.hits}` : '');
+    }
+  }
+  function showNext() {
+    if (S.done) return;
+    const item = M.kind === 'text' ? S.text[S.typed.length] : S.seq[S.idx];
+    const h = item === ENTER || item === 'Enter' ? { key: 'Enter', html: 'Next: <b>Enter</b> · right pinky' } : M.hint(item);
+    if (lastNext) lastNext.classList.remove('next');
+    lastNext = h.key && keyEls[h.key] && (h.key === 'Enter' || C.keys.includes(h.key)) ? keyEls[h.key] : null;
+    if (lastNext) lastNext.classList.add('next');
+    $('finger').innerHTML = h.html;
+  }
+
+  /* ---------- controls ---------- */
+  function renderTabs() {
+    $('tabs').innerHTML = Object.entries(MODES).map(([id, m]) =>
+      `<button role="tab" data-m="${id}" aria-selected="${id === modeId}" tabindex="${id === modeId ? 0 : -1}">${m.label}<small>${esc(m.tag)}</small></button>`).join('');
+  }
+  function renderControls() {
+    $('styleGroup').hidden = M.styles.length < 2;
+    $('styleSeg').innerHTML = M.styles.map(([id, l]) => `<button data-v="${id}" aria-pressed="${id === C.style}">${l}</button>`).join('');
+    document.querySelectorAll('#lenSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === C.lenType));
+    const [lo, hi, step] = LIMITS[C.lenType];
+    const f = $('lenVal'); f.min = lo; f.max = hi; f.step = step; f.value = C.lenType === 'time' ? C.time : C.count;
+    $('lenUnit').textContent = C.lenType === 'time' ? 'seconds' : M.countUnit;
+    $('weak').checked = C.weak; $('weakWrap').hidden = !!M.noWeak;
+    $('acGroup').hidden = !M.code;
+    document.querySelectorAll('#acSeg button').forEach(b => b.setAttribute('aria-pressed', (C.autoClose || []).includes(b.dataset.v)));
+    $('enterOn').checked = C.enter;
+    $('enterWrap').hidden = !!M.noEnter;
+    $('sideWrap').hidden = !M.chords; $('sideOn').checked = C.strict !== false;
+    $('skip').hidden = !M.chords; $('held').hidden = !M.chords;
+    $('enterLbl').textContent = M.code ? 'Press Enter at the end of each line' : M.kind === 'text' ? 'Press Enter after each group' : 'Press Enter after every 3–5 keys';
+    $('l0').textContent = C.lenType === 'time' ? 'Seconds left' : `${M.countUnit[0].toUpperCase() + M.countUnit.slice(1)} left`;
+    $('l1').textContent = M.speed.label;
+    $('l2').textContent = M.kind === 'text' ? M.second.label : M.chords ? 'Avg ms / combo' : 'Avg ms / key';
+  }
+  function selectMode(id) {
+    armed = 0; $('clear').textContent = 'Reset stats';
+    settings.mode = id; saveSettings();
+    modeId = id; M = MODES[id]; C = cfgOf(id);
+    renderTabs(); renderControls(); renderGuide(); renderHeat(); renderHistory(); resetResult();
+    newRun();
+  }
+  const changed = () => { saveSettings(); renderControls(); renderHistory(); newRun(); };
+  const locked = () => S && S.started && !S.done;   // settings can't change mid-run
+
+  $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.m !== modeId && !locked()) selectMode(b.dataset.m); });
+  $('tabs').addEventListener('keydown', e => {
+    if (!['ArrowLeft','ArrowRight'].includes(e.key) || locked()) return;
+    const ids = Object.keys(MODES), i = ids.indexOf(modeId);
+    const next = ids[(i + (e.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length];
+    e.preventDefault(); selectMode(next); $('tabs').querySelector(`[data-m="${next}"]`).focus();
+  });
+  $('styleSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || locked()) return; C.style = b.dataset.v; changed(); });
+  $('lenSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || locked()) return; C.lenType = b.dataset.v; changed(); });
+  $('lenVal').addEventListener('change', e => {
+    if (locked()) { renderControls(); return; }
+    const [lo, hi] = LIMITS[C.lenType]; const v = Math.round(+e.target.value);
+    if (Number.isFinite(v) && v > 0) C[C.lenType === 'time' ? 'time' : 'count'] = Math.min(hi, Math.max(lo, v));
+    changed();
+  });
+  $('weak').addEventListener('change', e => { if (locked()) { e.target.checked = C.weak; return; } C.weak = e.target.checked; changed(); });
+  $('acSeg').addEventListener('click', e => {   // each pair switches on and off on its own
+    const b = e.target.closest('button'); if (!b || locked()) return;
+    const v = b.dataset.v, cur = C.autoClose || [];
+    C.autoClose = cur.includes(v) ? cur.filter(x => x !== v) : Object.keys(AC_PAIRS).filter(x => x === v || cur.includes(x));
+    changed();
+  });
+  $('sideOn').addEventListener('change', e => { if (locked()) { e.target.checked = C.strict !== false; return; } C.strict = e.target.checked; changed(); });
+  $('skip').addEventListener('click', () => {   // for combos the browser or Windows takes before the page sees them
+    if (S.done || M.kind !== 'keys') return;
+    const now = performance.now();
+    if (!S.started) { start(); S.last = now; }
+    const exp = S.seq[S.idx];
+    if (!S.missed.has(S.idx)) { S.missed.add(S.idx); S.errs[exp] = (S.errs[exp] || 0) + 1; }
+    S.keys++; S.idx++; S.last = now;
+    paintRange(S.idx - 1, S.idx + 1);
+    if (C.lenType === 'count') { if (S.idx >= S.seq.length) return finish(); }
+    else if (S.seq.length - S.idx < 40) { const n = spans.length; appendKeys(60); paintRange(n, spans.length); }
+    updateMeters(); focusInput();
+  });
+  $('enterOn').addEventListener('change', e => { if (locked()) { e.target.checked = C.enter; return; } C.enter = e.target.checked; syncKeys(); changed(); });
+  $('restart').addEventListener('click', newRun);
+  $('row').addEventListener('click', e => {
+    const b = e.target.closest('.key'); if (!b || locked()) return;
+    const k = b.dataset.k;
+    if (k === 'Enter') { C.enter = !C.enter; syncKeys(); changed(); return; }
+    if (M.readonlyKeys) return;
+    if (C.keys.includes(k)) {
+      if (C.keys.length === 1) { $('finger').innerHTML = '<span class="warn">Keep at least one key in the drill.</span>'; return; }
+      C.keys = C.keys.filter(x => x !== k);
+    } else C.keys = M.keys.filter(x => x === k || C.keys.includes(x));
+    saveSettings(); syncKeys(); newRun();
+  });
+  $('allKeys').addEventListener('click', () => { if (locked()) return; C.keys = M.keys.slice(); saveSettings(); syncKeys(); newRun(); });
+  let armed = 0;
+  $('clear').addEventListener('click', e => {
+    const b = e.currentTarget;
+    if (Date.now() - armed > 4000) {
+      armed = Date.now(); b.textContent = `Click again to erase ${M.label.toLowerCase()} history and error rates`;
+      setTimeout(() => { if (armed && Date.now() - armed >= 4000) b.textContent = 'Reset stats'; }, 4000);
+      return;
+    }
+    armed = 0; b.textContent = 'Reset stats';
+    history = history.filter(h => h.mode !== modeId); keyStats[modeId] = {};
+    store.set('history2', history); store.set('keyStats2', keyStats);
+    renderHistory(); renderHeat(); resetResult();
+  });
+
+  /* ---------- keyboard & focus ---------- */
+  function focusInput() { input.focus({ preventScroll: true }); }
+  input.addEventListener('input', onInput);
+  input.addEventListener('focus', () => { tape.classList.add('focused'); $('overlay').hidden = true; });
+  input.addEventListener('blur', () => { tape.classList.remove('focused'); if (!S.done) $('overlay').hidden = false; });
+  tape.addEventListener('mousedown', e => { e.preventDefault(); focusInput(); });
+  /* chord detection: track which physical keys are held */
+  const held = new Set();
+  const normCode = c => c.replace(/^OS/, 'Meta');
+  function updateHeld() {
+    if (!M || !M.chords) return;
+    $('held').textContent = held.size ? 'Holding: ' + [...held].map(prettyCode).join(' + ') : '';
+  }
+  function matchCombo(code) {
+    const c = COMBOS[S.seq[S.idx]];
+    if (MOD_CODES.includes(code)) return { r: 'none' };
+    if (!c.keys.includes(code)) return { r: 'miss', why: `You pressed ${prettyCode(code)}; this combo needs ${c.keys.map(prettyCode).join(' + ')}.` };
+    if (!c.keys.every(k => held.has(k))) return { r: 'none' };   // waiting for the second key of a two-key combo
+    const strict = C.strict !== false;
+    const norm = m => strict ? m : m.replace(/Left|Right/, '');
+    const have = [...new Set(MOD_CODES.filter(m => held.has(m)).map(norm))].sort();
+    const want = [...new Set(c.mods.map(norm))].sort();
+    if (have.join() === want.join()) return { r: 'hit' };
+    return { r: 'miss', why: `You held ${have.length ? have.map(prettyMod).join(' + ') : 'no modifier'}; ${c.label} needs ${want.length ? want.map(prettyMod).join(' + ') : 'no modifier'}.` };
+  }
+  function chordKey(e, ae, inField) {
+    if (inField) return;
+    if (e.key === 'Escape') { e.preventDefault(); newRun(); return; }
+    if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) return;   // keep keyboard navigation
+    e.preventDefault();   // stop the browser's own shortcuts where it allows that
+    if (S.done || e.repeat) return;
+    if (ae !== input && ae && ae.tagName === 'BUTTON') focusInput();
+    const m = matchCombo(normCode(e.code));
+    if (m.r === 'hit') { $('why').textContent = ''; pressKey(S.seq[S.idx]); }
+    else if (m.r === 'miss') { $('why').textContent = m.why; pressKey('\u0000'); }
+  }
+  document.addEventListener('keyup', e => { const c = normCode(e.code); held.delete(c); if (/^Meta/.test(c)) held.clear(); updateHeld(); }, true);
+  window.addEventListener('blur', () => { held.clear(); updateHeld(); });
+
+  document.addEventListener('keydown', e => {
+    const ae = document.activeElement;
+    const inField = ae && ae !== input && ae.matches('input, select, textarea');
+    held.add(normCode(e.code)); updateHeld();
+    if (M.chords) { chordKey(e, ae, inField); return; }
+    const isKeyDrill = M.kind === 'keys' && (M.accepts(e) || (C.enter && e.key === 'Enter'));
+    if (isKeyDrill && (!inField || /^F\d/.test(e.key))) e.preventDefault();   // stop the browser's own F-key actions
+    if (inField) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (M.code && e.key === 'Tab' && !e.shiftKey && ae === input) { e.preventDefault(); return; }   // indentation is automatic
+    if (e.key === 'Escape' || (e.key === 'Tab' && !e.shiftKey && ae === input && M.kind === 'text')) { e.preventDefault(); newRun(); return; }
+    if (S.done) {
+      if (e.key === 'Enter' && !C.enter && performance.now() - S.endAt > 600) { e.preventDefault(); newRun(); }
+      else if (ae === input || (C.enter && e.key === 'Enter')) e.preventDefault();
+      return;
+    }
+    if (M.kind === 'keys') {
+      if (isKeyDrill) { if (!e.repeat) pressKey(e.key); if (ae !== input) focusInput(); }
+      return;
+    }
+    if (ae !== input) { if (e.key.length === 1 && !(ae && ae.tagName === 'BUTTON')) focusInput(); return; }
+    if (e.key === 'Enter') { e.preventDefault(); if (C.enter && !e.repeat) { input.value = S.typed + ENTER; onInput(); } return; }
+    if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key)) e.preventDefault();
+  }, true);
+  window.addEventListener('resize', () => S && scrollToCaret());
+
+  selectMode(settings.mode);
+  if (document.fonts) document.fonts.ready.then(() => scrollToCaret());
+})();
+</script>
+
+</body></html>
