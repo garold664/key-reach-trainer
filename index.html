@@ -208,6 +208,7 @@ svg.spark { width: 100%; height: 70px; display: block; }
       <input class="lenfield" type="number" id="lenVal" inputmode="numeric" aria-label="Run length">
       <span class="unit" id="lenUnit">seconds</span>
     </div>
+    <label class="toggle" id="ringFunctionWrap" hidden><input type="checkbox" id="ringFunctionOn"> Include F2 and F8</label>
     <label class="toggle" id="sideWrap" hidden><input type="checkbox" id="sideOn"> Check left vs right Ctrl, Shift, Alt</label>
     <label class="toggle" id="enterWrap"><input type="checkbox" id="enterOn"> <span id="enterLbl">Press Enter after each group</span></label>
     <label class="toggle" id="weakWrap"><input type="checkbox" id="weak"> Focus on my weak keys</label>
@@ -463,6 +464,7 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
   const handBadge = (h, long) => `<span class="hand h${h}">${long ? (h === 'L' ? 'LEFT' : 'RIGHT') : h}</span>`;
   const comboHTML = k => { const c = COMBOS[k];   // every modifier names its side: L Ctrl + L Shift + F
     return c.mods.map(m => `<span class="mod m${sideOf(m)}">${sideOf(m)}\u2009${modWord(m)}</span>`).concat(c.keys.map(prettyCode)).join('<span class="plus">+</span>'); };
+  const RING_FUNCTION_KEYS = ['F2', 'F8'];
   const RING_L = ['s','2','@','F2'], RING_R = ['l','9','(','F8'];   // home key first, then further and further up
   const REACH = { s: 'Left ring · home', '2': 'Left ring · 2 rows up', '@': 'Left ring · 2 rows up + right Shift', F2: 'Left ring · F-row',
     l: 'Right ring · home', '9': 'Right ring · 2 rows up', '(': 'Right ring · 2 rows up + left Shift', F8: 'Right ring · F-row' };
@@ -1159,6 +1161,11 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
       keyEls[k].setAttribute('aria-label', `${M.keyLabel && k !== 'Enter' ? M.keyLabel(k) : k}, ${on ? 'included' : 'left out'}`);
     }
     $('allKeys').hidden = C.keys.length === M.keys.length;
+    if (modeId === 'ring') {
+      const included = RING_FUNCTION_KEYS.filter(k => C.keys.includes(k)).length;
+      $('ringFunctionOn').checked = included === RING_FUNCTION_KEYS.length;
+      $('ringFunctionOn').indeterminate = included > 0 && included < RING_FUNCTION_KEYS.length;
+    }
   }
   function renderHeat() {
     const stats = keyStats[modeId] || {};
@@ -1195,6 +1202,7 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
     document.querySelectorAll('#acSeg button').forEach(b => b.setAttribute('aria-pressed', (C.autoClose || []).includes(b.dataset.v)));
     $('enterOn').checked = C.enter;
     $('enterWrap').hidden = !!M.noEnter;
+    $('ringFunctionWrap').hidden = modeId !== 'ring';
     $('sideWrap').hidden = !M.chords; $('sideOn').checked = C.strict !== false;
     $('skip').hidden = !M.chords; $('held').hidden = !M.chords;
     $('enterLbl').textContent = M.code ? 'Press Enter at the end of each line' : M.kind === 'text' ? 'Press Enter after each group' : 'Press Enter after every 3–5 keys';
@@ -1246,6 +1254,20 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
     if (C.lenType === 'count') { if (S.idx >= S.seq.length) return finish(); }
     else if (S.seq.length - S.idx < 40) { const n = spans.length; appendKeys(60); paintRange(n, spans.length); }
     updateMeters(); focusInput();
+  });
+  $('ringFunctionOn').addEventListener('change', e => {
+    if (locked()) { syncKeys(); return; }
+    const selected = e.target.checked
+      ? M.keys.filter(k => C.keys.includes(k) || RING_FUNCTION_KEYS.includes(k))
+      : C.keys.filter(k => !RING_FUNCTION_KEYS.includes(k));
+    if (!selected.length) {
+      syncKeys();
+      $('finger').innerHTML = '<span class="warn">Keep at least one key in the drill.</span>';
+      return;
+    }
+    C.keys = selected;
+    syncKeys();
+    changed();
   });
   $('enterOn').addEventListener('change', e => { if (locked()) { e.target.checked = C.enter; return; } C.enter = e.target.checked; syncKeys(); changed(); });
   $('restart').addEventListener('click', newRun);

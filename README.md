@@ -10,7 +10,7 @@ Practice touch typing the keys that are easy to look down for: number-row reache
 
 - **Number row:** digits, finger drills, real-world formats, and numbers with words.
 - **Number row + Shift:** digits and symbols, including extra practice with backtick (`` ` ``) and tilde (`~`).
-- **Ring fingers:** practice reaching between the home row, number row, and function keys.
+- **Ring fingers:** practice reaching between the home row, number row, and optionally F2 and F8.
 - **Key combos:** practice keyboard shortcuts and left/right modifier combinations.
 - **TypeScript:** type short code snippets, with optional editor-style auto-closing pairs.
 - **Function keys:** practice F1–F12 individually or in neighboring runs.
