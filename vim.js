@@ -287,7 +287,19 @@
     $('editor').addEventListener(event, e => e.preventDefault());
   }
   $('editor').addEventListener('mousedown', e => { e.preventDefault(); $('editor').focus(); });
-  $('editor').addEventListener('keydown', editorKey);
+  // Vimium C can consume Escape and blur the editing host before keydown reaches us.
+  const editorHost = $('editor');
+  editorHost.addEventListener('blur', event => {
+    if (event.relatedTarget || !document.hasFocus() || style === 'recall') return;
+    queueMicrotask(() => {
+      if (!document.hasFocus() || document.activeElement !== document.body || style === 'recall') return;
+      if (mode === 'insert' || pending || count) {
+        editorKey({ key: 'Escape', preventDefault() {} });
+      }
+      editorHost.focus({ preventScroll: true });
+    });
+  });
+  editorHost.addEventListener('keydown', editorKey);
   $('recallArea').addEventListener('submit', e => {
     e.preventDefault(); if (finished) return;
     const answer = $('answer').value.trim().replace(/\s+/g, '');
