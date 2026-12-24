@@ -229,7 +229,7 @@ svg.spark { width: 100%; height: 70px; display: block; }
   </div>
   <div class="tapefoot">
     <p id="modeNote"></p>
-    <div class="footbtns"><button class="btn" id="skip" hidden>Skip combo</button><button class="btn" id="restart">New run</button></div>
+    <div class="footbtns"><button class="btn" id="skip" hidden>Skip combo</button><button class="btn" id="restart" aria-keyshortcuts="Control+Enter">New run <kbd>Ctrl</kbd> + <kbd>Enter</kbd></button></div>
   </div>
 
   <section class="guide">
@@ -1339,6 +1339,11 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
   document.addEventListener('keydown', e => {
     const ae = document.activeElement;
     const inField = ae && ae !== input && ae.matches('input, select, textarea');
+    if (!inField && e.key === 'Enter' && e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+      e.preventDefault();
+      if (!e.repeat) newRun();
+      return;
+    }
     held.add(normCode(e.code)); updateHeld();
     if (M.chords) { chordKey(e, ae, inField); return; }
     const isKeyDrill = M.kind === 'keys' && (M.accepts(e) || (C.enter && e.key === 'Enter'));

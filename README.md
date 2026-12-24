@@ -15,7 +15,7 @@ Practice touch typing the keys that are easy to look down for: number-row reache
 - **TypeScript:** type short code snippets, with optional editor-style auto-closing pairs.
 - **Function keys:** practice F1–F12 individually or in neighboring runs.
 
-Choose a style and either a fixed number of items or a timed run. Click keys in the guide to include or exclude them, and enable **Focus on my weak keys** where available to emphasize keys you miss more often. The app shows finger guidance, speed, accuracy, recent runs, and error rates. Settings and practice history are saved in your browser's local storage.
+Choose a style and either a fixed number of items or a timed run. Click keys in the guide to include or exclude them, and enable **Focus on my weak keys** where available to emphasize keys you miss more often. The app shows finger guidance, speed, accuracy, recent runs, and error rates. Press **Ctrl + Enter** to start a new run in any mode. Settings and practice history are saved in your browser's local storage.
 
 The symbol and finger guidance assumes a US English keyboard layout. Some keyboard shortcuts may be intercepted by your browser or operating system; use **Skip combo** when needed.
 
