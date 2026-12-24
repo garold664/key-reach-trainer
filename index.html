@@ -1188,7 +1188,7 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
   /* ---------- controls ---------- */
   function renderTabs() {
     $('tabs').innerHTML = Object.entries(MODES).map(([id, m]) =>
-      `<button role="tab" data-m="${id}" aria-selected="${id === modeId}" tabindex="${id === modeId ? 0 : -1}">${m.label}<small>${esc(m.tag)}</small></button>`).join('');
+      `<button role="tab" data-m="${id}" aria-selected="${id === modeId}" tabindex="${id === modeId ? 0 : -1}">${m.label}<small>${esc(m.tag)}</small></button>`).join('') + '<button role="tab" data-m="vim" aria-selected="false" tabindex="-1">Vim in Zed<small>motions · editing</small></button>';
   }
   function renderControls() {
     $('styleGroup').hidden = M.styles.length < 2;
@@ -1220,12 +1220,12 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
   const changed = () => { saveSettings(); renderControls(); renderHistory(); newRun(); };
   const locked = () => S && S.started && !S.done;   // settings can't change mid-run
 
-  $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.m !== modeId && !locked()) selectMode(b.dataset.m); });
+  $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.dataset.m === modeId || locked()) return; if (b.dataset.m === 'vim') { location.href = 'vim.html'; return; } selectMode(b.dataset.m); });
   $('tabs').addEventListener('keydown', e => {
     if (!['ArrowLeft','ArrowRight'].includes(e.key) || locked()) return;
-    const ids = Object.keys(MODES), i = ids.indexOf(modeId);
+    const ids = [...Object.keys(MODES), 'vim'], i = ids.indexOf(modeId);
     const next = ids[(i + (e.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length];
-    e.preventDefault(); selectMode(next); $('tabs').querySelector(`[data-m="${next}"]`).focus();
+    e.preventDefault(); if (next === 'vim') { location.href = 'vim.html'; return; } selectMode(next); $('tabs').querySelector(`[data-m="${next}"]`).focus();
   });
   $('styleSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || locked()) return; C.style = b.dataset.v; changed(); });
   $('lenSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || locked()) return; C.lenType = b.dataset.v; changed(); });

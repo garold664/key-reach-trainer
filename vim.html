@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vim in Zed · Key Reach Trainer</title>
+<link rel="icon" type="image/png" href="favicon-v3-32.png">
+<link rel="stylesheet" href="vim.css">
+</head>
+<body>
+<main class="wrap">
+  <header><a class="back" href="index.html">← All drills</a><h1>Vim in Zed</h1><p>Practice default Vim bindings and Zed shortcuts. Choose a challenge and work at your own pace.</p></header>
+  <div class="styles" role="group" aria-label="Practice style">
+    <button id="editingTab" aria-pressed="true">Interactive editing</button><button id="recallTab" aria-pressed="false">Command recall</button>
+  </div>
+  <div class="topline"><span id="progress"></span><span id="score"></span></div>
+  <section class="card" aria-labelledby="taskTitle">
+    <span class="eyebrow" id="category"></span><h2 id="taskTitle"></h2><p id="taskDescription"></p>
+    <div id="editingArea">
+      <div class="editor-head"><span id="editorMode">NORMAL</span><span>practice.txt</span></div>
+      <div class="editor" id="editor" tabindex="0" role="textbox" aria-label="Vim practice editor" aria-multiline="false" aria-describedby="editorHelp"></div>
+      <p class="hint" id="editorHelp">Click the editor, then use Vim keys. Press Esc to return to Normal mode.</p>
+      <p class="target" id="target"></p>
+    </div>
+    <form id="recallArea" hidden>
+      <label for="answer">Your command</label>
+      <div class="answer-row"><input id="answer" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the keys"><button type="submit">Check answer</button></div>
+      <p class="hint">Type sequences without spaces, like <kbd>gd</kbd>. Capital letters matter.</p>
+    </form>
+    <p id="feedback" class="feedback" aria-live="polite"></p>
+    <div class="actions"><button id="hint" class="secondary">Show hint</button><button id="reset" class="secondary">Reset task</button><button id="next">Next task →</button></div>
+  </section>
+  <div class="footer"><button id="restart" class="secondary" aria-keyshortcuts="Control+Enter">New run <kbd>Ctrl</kbd> + <kbd>Enter</kbd></button><p>Editing is a small Vim simulator, not Zed itself. Your custom keybindings and language-server actions are not executed here.</p></div>
+  <details><summary>Supported editing keys</summary><p><kbd>h</kbd> <kbd>l</kbd> <kbd>w</kbd> <kbd>b</kbd> <kbd>0</kbd> <kbd>$</kbd> move; <kbd>x</kbd> deletes a character; <kbd>dw</kbd> deletes a word; <kbd>dd</kbd> clears the line; <kbd>u</kbd> undoes; <kbd>i</kbd> <kbd>a</kbd> <kbd>I</kbd> <kbd>A</kbd> enter Insert mode. Press <kbd>Esc</kbd> to return to Normal mode.</p></details>
+  <p class="source">Recall questions use <a href="https://zed.dev/docs/vim">Zed's documented default Vim bindings</a>.</p>
+</main>
+<script src="vim.js"></script>
+</body>
+</html>

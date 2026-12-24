@@ -14,6 +14,7 @@ Practice touch typing the keys that are easy to look down for: number-row reache
 - **Key combos:** practice keyboard shortcuts and left/right modifier combinations.
 - **TypeScript:** type short code snippets, with optional editor-style auto-closing pairs.
 - **Function keys:** practice F1–F12 individually or in neighboring runs.
+- **Vim in Zed:** practice interactive editing challenges and recall default Vim and Zed shortcuts. The editing exercises use a limited single-line Vim simulator, not Zed itself.
 
 Choose a style and either a fixed number of items or a timed run. Click keys in the guide to include or exclude them, and enable **Focus on my weak keys** where available to emphasize keys you miss more often. The app shows finger guidance, speed, accuracy, recent runs, and error rates. Press **Ctrl + Enter** to start a new run in any mode. Settings and practice history are saved in your browser's local storage.
 
@@ -21,7 +22,7 @@ The symbol and finger guidance assumes a US English keyboard layout. Some keyboa
 
 ## Run locally
 
-Open `index.html` in a browser. The app is a self-contained HTML file with no build or installation step; its display fonts load from Google Fonts when available.
+Open `index.html` in a browser. The app needs no build or installation step; keep the HTML, CSS, JavaScript, and image files together. Its main page loads display fonts from Google Fonts when available.
 
 ## Deploy
 
