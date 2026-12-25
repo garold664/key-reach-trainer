@@ -56,40 +56,91 @@
     { category: 'Zed · language server', title: 'Go to the next diagnostic', answer: ['g]', ']d'], hint: 'Use g then ], or ] then d.' },
     { category: 'Zed · language server', title: 'Show inline error or hover', answer: ['gh'], hint: 'Use g followed by h.' }
   ];
-  const sourceCode = "const options = {\n  title: \"Inbox\",\n  limit: 20,\n  retries: 3,\n  theme: \"light\",\n  debug: true,\n  tags: [\"draft\"],\n};\n\nfunction loadMessages(client) {\n  const page = 1;\n  console.log(page);\n  return client.fetch(\"/mail\", {\n    page,\n    limit: options.limit,\n    order: \"asc\",\n    cache: false,\n  });\n}\n\nexport default loadMessages;";
-  const changes = [
-    ["Rename the inbox","\"Inbox\"","\"Updates\"","ci\"Updates"],
-    ["Increase the limit","20","50","ciw50"],
-    ["Allow five retries","3","5","ciw5"],
-    ["Switch themes","\"light\"","\"dark\"","ci\"dark"],
-    ["Disable debugging","true","false","ciwfalse"],
-    ["Clear the tags","[\"draft\"]","[]","di["],
-    ["Start on page two","page = 1","page = 2","ciw2"],
-    ["Remove the debug line","  console.log(page);\n","","dd"],
-    ["Change the endpoint","\"/mail\"","\"/messages\"","ci\"/messages"],
-    ["Reverse the ordering","\"asc\"","\"desc\"","ci\"desc"],
-    ["Enable caching","cache: false","cache: true","ciwtrue"],
-    ["Add an export comment","export default loadMessages;","export default loadMessages; // public","A // public"],
-    ["Make the options mutable","const options","let options","ciwlet"],
-    ["Pass a default client","(client)","(client = api)","ci(client = api"]
-  ];
-
+  let lastTopic, command = '', search = '', motion = '', filename;
+  const pick = items => items[Math.floor(Math.random() * items.length)];
   function codeRun() {
-    let buffer = sourceCode;
-    return shuffle(changes).map(([title, before, after, command]) => {
+    const topics = ['orders','tickets','reviews','invoices','reports','uploads','events','alerts'];
+    const topic = pick(topics.filter(name => name !== lastTopic));
+    lastTopic = topic;
+    filename = topic + '.js';
+    const blocks = [];
+    const tasks = [];
+    const number = () => 10 + Math.floor(Math.random() * 80);
+    for (const action of shuffle(['load','sync','audit','exportData','preview','archive','verify','publish']).slice(0, 5)) {
+      const name = action + topic[0].toUpperCase() + topic.slice(1);
+      const id = action + 'V1';
+      const size = number();
+      const tag = pick(['beta','alpha','draft','local']);
+      const route = '/' + topic + '/' + action;
+      const lines = [
+        'export function ' + name + '(client) {',
+        '  const ' + id + ' = client.open("' + route + '");',
+        '  const limit = ' + size + ';',
+        '  const tags = ["' + tag + '"];',
+        '  const label = `' + action + ': ${limit}`;',
+        '  ' + id + '.configure({ limit, tags });',
+        '  ' + id + '.setLabel(label);',
+        '  ' + id + '.start();',
+        '  const rows = ' + id + '.read();',
+        '  ' + id + '.close();',
+        '  return ' + id + '.format(rows);',
+        '}'
+      ];
+      const steps = shuffle(['validate(tags)', 'cache(limit)', 'log(label)', 'trace(tags)', 'retry(3)']);
+      lines.splice(7, 1, ...steps.slice(0, 1 + Math.floor(Math.random() * 3)).map((step, i) =>
+        i === 0 ? '  ' + id + '.' + step : '    .' + step));
+      lines[lines.length - 5] += '.start();';
+      if (Math.random() < 0.5) lines.splice(-3, 0, '  if (!rows.length) {', '    return [];', '  }');
+      blocks.push(lines.join('\n'));
+      const renamed = blocks.length % 2 ? topic + action + 'Batch' : action + pick(['V2', 'V10', 'R3']);
+      const word = pick([name, 'limit', 'tags', 'label']);
+      const spaced = Math.random() < 0.5;
+      tasks.push(
+        { title: 'Find ' + name, find: name, via: '/', hint: '/' + name + ' then Enter' },
+        { title: 'Jump to the matching closing brace of ' + name, find: lines[0], via: '%', hint: 'On the function header use $ then %.' },
+        { title: 'Land on the first letter of ' + word, find: word, via: 'word', hint: word === name ? 'On the header use 0ww.' : 'On the goal line use ^w.' },
+        { title: 'Rename all 7 uses of ' + id, before: id, after: renamed, all: true, hint: ':%s/' + id + '/' + renamed + '/g then Enter' },
+        { title: 'Adjust the limit in ' + name, before: lines[2], after: lines[2].replace(String(size), String(size + number())), hint: 'Move to the number, use ciw, type the new value and press Esc.' },
+        { title: 'Wrap the expression inside the template braces', before: lines[4], after: lines[4].replace('{limit}', spaced ? '{( limit )}' : '{(limit)}'), hint: 'Place the cursor on limit inside the braces and type ysi{' + (spaced ? '(' : ')') },
+        pick([
+          { title: 'Empty the tags in ' + name, before: lines[3], after: '  const tags = [];', hint: 'Move inside the brackets and type di[.' },
+          { title: 'Update the endpoint for ' + name, before: lines[1], after: lines[1].replace(route, route + '/latest'), hint: 'Move inside the string and type ci" followed by the new path and Esc.' },
+          { title: 'Wrap the return value in ' + name, before: lines.at(-2), after: lines.at(-2).replace('rows', '(rows)'), hint: 'On rows type ysiw)' }
+        ])
+      );
+    }
+    let buffer = blocks.join('\n\n');
+    const order = shuffle(tasks);
+    // Resolve each line against the current file, including earlier renames.
+    const renames = new Map();
+    return order.map(task => {
       const text = buffer;
-      const offset = text.indexOf(before);
-      const line = text.slice(0, offset).split('\n').length;
-      const target = text.replace(before, after);
-      const goal = target.split('\n')[line - 1];
+      const block = Math.floor(tasks.indexOf(task) / 7);
+      const from = text.indexOf(blocks[block].split('\n')[0]);
+      let needle = task.find || task.before;
+      let after = task.after;
+      for (const [oldName, newName] of renames) {
+        needle = needle.replaceAll(oldName, newName);
+        after = after?.replaceAll(oldName, newName);
+      }
+      const at = text.indexOf(needle, from);
+      if (at < 0) throw Error('Missing challenge target');
+      const targetCursor = task.via === '%' ? text.indexOf('\n}', at) + 1 : at;
+      const line = text.slice(0, targetCursor).split('\n').length;
       const category = 'Code challenge · Line ' + line;
-      const description = after ? 'Make line ' + line + ' match the goal. Keep every other line intact.' : 'Delete line ' + line + ' including its line break.';
-      const hint = 'Jump with ' + line + 'G, move to the relevant text, then use ' + command + (command === 'dd' || command === 'di[' ? '.' : ' and Esc.');
+      if (task.via) {
+        const description = 'Finish with ' + ({word:'w or b', '/':'a / search or n or N', '%':'% from the opening brace'})[task.via] + '. Keep the code unchanged.';
+        const goal = text.split('\n')[line - 1];
+        return { ...task, text, targetCursor, line, category, description, goal };
+      }
+      if (task.all) renames.set(needle, after);
+      const target = task.all ? text.replaceAll(needle, after) : text.slice(0, at) + after + text.slice(at + needle.length);
       buffer = target;
-      return { title, text, target, category, description, hint, goal, line };
+      const goal = task.all ? needle + ' → ' + after : after;
+      const description = task.all ? 'Change every occurrence in the file. Keep everything else intact.' : 'Match the goal line and leave the rest of the file intact.';
+      return { ...task, text, target, goal, line, category, description };
     });
   }
-
   let count = '';
   let style = 'editing', list = [], index = 0, completed = new Set(), finished = false;
   let text = '', cursor = 0, mode = 'normal', pending = '', undo = [];
@@ -102,15 +153,21 @@
     const before = document.createTextNode(text.slice(0, cursor));
     const caret = document.createElement('span'); caret.className = 'cursor'; caret.textContent = !text[cursor] || text[cursor] === '\n' ? ' ' : text[cursor];
     const after = document.createTextNode(text.slice(cursor + (text[cursor] === '\n' ? 0 : 1)));
-    editor.append(before, caret, after); $('editorMode').textContent = mode.toUpperCase() + ' ' + count + pending;
+    editor.append(before, caret, after); $('editorMode').textContent = command || mode.toUpperCase() + ' ' + count + pending;
+    const pane = editor.parentElement;
+    if (pane) {
+      const y = caret.offsetTop, x = caret.offsetLeft;
+      if (y < pane.scrollTop || y + 24 > pane.scrollTop + pane.clientHeight) pane.scrollTop = y - pane.clientHeight / 2;
+      if (x < pane.scrollLeft || x + 16 > pane.scrollLeft + pane.clientWidth) pane.scrollLeft = x - pane.clientWidth / 2;
+    }
     $('position').textContent = 'Ln ' + text.slice(0, cursor).split('\n').length + ' · Col ' + (cursor - lineStart() + 1);
   }
   function updateProgress() { $('progress').textContent = `Task ${index + 1} of ${list.length}`; $('score').textContent = `${completed.size} completed`; }
   function loadTask() {
-    const task = current(); finished = false; count = ''; pending = ''; undo = []; mode = 'normal';
+    const task = current(); finished = false; command = ''; count = ''; pending = ''; undo = []; mode = 'normal';
     $('blockTab').setAttribute('aria-pressed', style === 'block');
     $('next').hidden = style === 'block';
-    $('filename').textContent = style === 'block' ? 'messages.js' : 'practice.txt';
+    $('filename').textContent = style === 'block' ? filename : 'practice.txt';
     $('category').textContent = task.category; $('taskTitle').textContent = task.title;
     $('taskDescription').textContent = task.description || 'Type the default command for this action.';
     $('editingArea').hidden = style === 'recall'; $('recallArea').hidden = style !== 'recall';
@@ -119,16 +176,16 @@
     $('hint').textContent = 'Show hint'; feedback(); updateProgress();
     if (style !== 'recall') {
       text = task.text; cursor = task.cursor ?? 0; $('target').textContent = task.target === undefined ? 'Move the highlighted cursor to the requested position.' : `Goal: ${task.target || '(empty line)'}`;
-      if (style === 'block') $('target').textContent = 'Goal · line ' + task.line + '\n' + task.goal;
+      if (style === 'block') $('target').textContent = (task.all ? 'Goal · entire file' : 'Goal · line ' + task.line) + '\n' + task.goal;
       drawEditor(); $('editor').focus();
     } else { $('answer').value = ''; $('answer').focus(); }
   }
-  function start(nextStyle = style) { style = nextStyle; list = style === 'block' ? codeRun() : shuffle(style === 'editing' ? editing : recall); index = 0; completed = new Set(); loadTask(); }
+  function start(nextStyle = style) { search = ''; style = nextStyle; list = style === 'block' ? codeRun() : shuffle(style === 'editing' ? editing : recall); index = 0; completed = new Set(); loadTask(); }
   function complete() { if (finished) return; finished = true; completed.add(index); updateProgress(); feedback('Correct! Use Next task to continue.', 'ok'); }
   function checkEditing() {
     const task = current();
     const reached = task.target !== undefined ? text === task.target && mode === 'normal' : text === task.text && mode === 'normal' && cursor === task.targetCursor;
-    if (!reached) return;
+    if (!reached || (task.via && motion !== task.via)) return;
     complete();
     if (style !== 'block') return;
     if (index + 1 === list.length) {
@@ -138,7 +195,7 @@
     index++;
     current().cursor = cursor;
     loadTask();
-    feedback('Edit saved. Continue in the same file.', 'ok');
+    feedback('Task complete. Continue in the same file.', 'ok');
   }
   function saveUndo() { undo.push({ text, cursor }); }
   function lineStart(pos = cursor) { return pos === 0 ? 0 : text.lastIndexOf('\n', pos - 1) + 1; }
@@ -221,6 +278,55 @@
     else if (start > 0) { text = text.slice(0, start - 1); cursor = start - 1; }
     else { text = ''; cursor = 0; }
   }
+  function findMatch(back = false) {
+    if (!search) return feedback('Enter a search term first.', 'bad');
+    let at = back ? (cursor ? text.lastIndexOf(search, cursor - 1) : -1) : text.indexOf(search, cursor + 1);
+    if (at < 0) at = back ? text.lastIndexOf(search) : text.indexOf(search);
+    if (at < 0) return feedback('No match for ' + search, 'bad');
+    cursor = at;
+    motion = '/';
+  }
+  function execute(input) {
+    feedback();
+    if (input.startsWith('/')) {
+      search = input.slice(1) || search;
+      return findMatch();
+    }
+    const match = input.match(/^:(%?)s([^a-zA-Z0-9\s])(.+)$/);
+    if (!match) return feedback('Try :%s/old/new/g', 'bad');
+    const [, file, separator, body] = match;
+    const [old, replacement, flag = '', ...extra] = body.split(separator);
+    if (!old || replacement === undefined || extra.length || !['', 'g'].includes(flag)) {
+      return feedback('Use :%s/old/new/g or :s/old/new/', 'bad');
+    }
+    search = old;
+    const start = file ? 0 : lineStart(), end = file ? text.length : lineEnd();
+    const region = text.slice(start, end);
+    if (!region.includes(old)) return feedback('No match for ' + old, 'bad');
+    const changed = region.split('\n').map(line => flag ? line.replaceAll(old, () => replacement) : line.replace(old, () => replacement)).join('\n');
+    saveUndo();
+    text = text.slice(0, start) + changed + text.slice(end);
+    cursor = start + changed.slice(0, region.indexOf(old)).lastIndexOf('\n') + 1;
+  }
+  function jumpPair() {
+    const start = cursor;
+    while (cursor < lineEnd() && !'(){}[]'.includes(text[cursor])) cursor++;
+    const pair = textObject(text[cursor], true);
+    if (!pair) { cursor = start; return feedback('No matching bracket.', 'bad'); }
+    cursor = cursor === pair[0] ? pair[1] - 1 : pair[0];
+    motion = '%';
+  }
+  function surround(key) {
+    const range = textObject(pending[3], pending[2] === 'a');
+    pending = '';
+    const pairs = { '(': ['( ', ' )'], ')': ['(', ')'], '[': ['[ ', ' ]'], ']': ['[', ']'], '{': ['{ ', ' }'], '}': ['{', '}'] };
+    const wrap = pairs[key] || (['"', "'", '\x60'].includes(key) && [key, key]);
+    if (!range || !wrap) return feedback('Check the text object and delimiter.', 'bad');
+    const [start, end] = range;
+    saveUndo();
+    text = text.slice(0, start) + wrap[0] + text.slice(start, end) + wrap[1] + text.slice(end);
+    cursor = start;
+  }
   function editorKey(e) {
     if (e.key.startsWith('Arrow')) {
       e.preventDefault();
@@ -229,7 +335,17 @@
     }
     if (e.ctrlKey || e.metaKey || e.altKey || finished) return;
     const key = e.key;
+    motion = '';
     if (key === 'Tab') return;
+    if (command) {
+      if (key.length !== 1 && !['Backspace', 'Escape', 'Enter'].includes(key)) return;
+      e.preventDefault();
+      if (key === 'Enter') { execute(command); command = ''; }
+      else if (key === 'Escape') command = '';
+      else if (key === 'Backspace') command = command.slice(0, -1);
+      else command += key;
+      clampCursor(); drawEditor(); checkEditing(); return;
+    }
     if (mode === 'insert') {
       if (key === 'Escape') { e.preventDefault(); mode = 'normal'; if (cursor > lineStart()) cursor--; }
       else if (key === 'Backspace') { e.preventDefault(); if (cursor > 0) { text = text.slice(0, cursor - 1) + text.slice(cursor); cursor--; } }
@@ -248,10 +364,24 @@
     if (count) {
       const n = Number(count);
       count = '';
-      if (key !== 'G') { feedback('Use a line number followed by G.', 'bad'); drawEditor(); return; }
+      if (key === 'w' || key === 'b') {
+        const step = key === 'w' ? nextWord : previousWord;
+        for (let i = 0; i < n; i++) {
+          const next = step(cursor);
+          if (next === cursor) break;
+          cursor = next;
+        }
+        motion = 'word';
+        clampCursor(); drawEditor(); checkEditing(); return;
+      }
+      if (key !== 'G') { feedback('Use a count with w, b or G.', 'bad'); drawEditor(); return; }
       const lines = text.split('\n');
       const row = Math.min(n, lines.length) - 1;
       cursor = lines.slice(0, row).reduce((sum, line) => sum + line.length + 1, 0) + lines[row].search(/\S|$/);
+    } else if (pending.startsWith('y')) {
+      if (pending.length === 4) surround(key);
+      else if (pending === 'y' ? key === 's' : pending === 'ys' ? 'ia'.includes(key) : true) pending += key;
+      else { pending = ''; feedback('Try ysiw) or ysi{(', 'bad'); }
     } else if (pending.length === 2) {
       const operator = pending[0], scope = pending[1]; pending = ''; applyObject(operator, scope, key);
     } else if (pending === 'd' || pending === 'c') {
@@ -268,7 +398,10 @@
         j: () => moveLine(1), k: () => moveLine(-1), '0': () => { cursor = lineStart(); }, '$': () => { cursor = lineLast(); },
         '^': () => { const start = lineStart(), line = text.slice(start, lineEnd()); cursor = start + line.search(/\S|$/); },
         g: () => { pending = 'g'; }, G: () => { cursor = lineStart(text.length); },
-        w: () => { cursor = nextWord(cursor); }, b: () => { cursor = previousWord(cursor); },
+        '/': () => { command = '/'; }, ':': () => { command = ':'; },
+        n: () => findMatch(), N: () => findMatch(true), '%': jumpPair,
+        y: () => { pending = 'y'; },
+        w: () => { motion = 'word'; cursor = nextWord(cursor); }, b: () => { motion = 'word'; cursor = previousWord(cursor); },
         x: () => { if (cursor < lineEnd()) { saveUndo(); text = text.slice(0, cursor) + text.slice(cursor + 1); } },
         d: () => { pending = 'd'; }, c: () => { pending = 'c'; },
         u: () => { const previous = undo.pop(); if (previous) { text = previous.text; cursor = previous.cursor; } },
@@ -293,7 +426,7 @@
     if (event.relatedTarget || !document.hasFocus() || style === 'recall') return;
     queueMicrotask(() => {
       if (!document.hasFocus() || document.activeElement !== document.body || style === 'recall') return;
-      if (mode === 'insert' || pending || count) {
+      if (mode === 'insert' || pending || command || count) {
         editorKey({ key: 'Escape', preventDefault() {} });
       }
       editorHost.focus({ preventScroll: true });

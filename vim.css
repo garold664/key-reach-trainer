@@ -12,3 +12,7 @@
 .buffer:focus-within { outline:2px solid var(--accent); }
 .buffer .editor { flex:1; min-width:0; border:none; white-space:pre; overflow:auto; outline:none; }
 #lines { font:16px/1.45 ui-monospace, monospace; padding:12px; color:var(--muted); white-space:pre; text-align:right; border-right:1px solid var(--line); user-select:none; }
+
+.buffer { position:relative; max-height:42vh; overflow:auto; align-items:flex-start; }
+.buffer .editor { min-width:max-content; overflow:visible; }
+.editor-head { flex-wrap:wrap; overflow-wrap:anywhere; }

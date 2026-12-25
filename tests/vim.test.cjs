@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 
-function setup(extraTasks = []) {
+function setup(extraTasks = [], random = () => 0.5) {
   const elements = new Map();
   function element(id) {
     if (!elements.has(id)) elements.set(id, { id, textContent: '', className: '', value: '', hidden: false, listeners: {}, setAttribute() {}, append() {}, focus() {}, addEventListener(type, fn) { this.listeners[type] = fn; } });
@@ -12,14 +12,16 @@ function setup(extraTasks = []) {
   }
   const document = { getElementById: element, createTextNode: text => ({ text }), createElement: () => element(Symbol()), addEventListener() {} };
   const math = Object.create(Math);
-  math.random = () => 0.5;
+  math.random = random;
   let source = fs.readFileSync(path.join(__dirname, '..', 'vim.js'), 'utf8');
   source = source.replace("  let style = 'editing'", `  editing.unshift(...${JSON.stringify(extraTasks)});\n  let style = 'editing'`);
-  vm.runInNewContext(source, { document, Math: math, Set });
+  const state = {};
+  source = source.replace('  start("block");', '  Object.assign(state, { task: current, cursor: () => cursor, text: () => text }); start("block");');
+  vm.runInNewContext(source, { document, Math: math, Set, state });
   const press = key => element('editor').listeners.keydown({ key, preventDefault() {} });
   const click = id => element(id).listeners.click();
   click('editingTab');
-  return { element, press, click };
+  return { element, press, click, state };
 }
 
 test('all interactive challenges can be completed using their intended commands', () => {
@@ -82,19 +84,64 @@ test('vertical motion clamps to a shorter line', () => {
   assert.match(element('feedback').textContent, /^Correct!/);
 });
 
-test('one continuous code run accepts all edits without skipping or losing changes', () => {
-  const { element, press, click } = setup();
-  click('blockTab');
-  const commands = [
-    '2Gwwwci"Updates!', '3Gwwciw50!', '4Gwwciw5!', '5Gwwwci"dark!',
-    '6Gwwciwfalse!', '7Gwwldi[', '11Gwwwciw2!', '12Gdd',
-    '12Gwwwwwci"/messages!', '15Gwwwci"desc!', '16Gwwciwtrue!',
-    '20GA // public!', '1Gciwlet!', '10Gwwci(client = api!'
-  ];
-  for (const [i, command] of commands.entries()) {
-    for (const key of command) press(key === '!' ? 'Escape' : key);
-    assert.equal(element('score').textContent, (i + 1) + ' completed', element('taskTitle').textContent);
+test('generated files can be solved in full across randomized task orders', () => {
+  const { element, press, click, state } = setup([], Math.random);
+  const type = keys => [...keys].forEach(press);
+  let previous;
+  for (let run = 0; run < 20; run++) {
+    click('blockTab');
+    assert.notEqual(element('filename').textContent, previous);
+    previous = element('filename').textContent;
+    for (let i = 0; i < 35; i++) {
+      const task = state.task();
+      const jump = line => type(line + 'G');
+      if (task.via === '/') {
+        type('/' + task.find);
+        press('Enter');
+      } else if (task.via === '%') {
+        jump(task.line);
+        assert.equal(element('score').textContent, i + ' completed');
+        jump(task.text.slice(0, task.text.indexOf(task.find)).split('\n').length);
+        type('$%');
+      } else if (task.via === 'word') {
+        jump(task.line);
+        type(task.goal.startsWith('export') ? '2w' : 'w');
+      } else if (task.all) {
+        assert.equal(task.text.split(task.before).length, 8);
+        type(':%s/' + task.before + '/' + task.after + '/g');
+        press('Enter');
+      } else {
+        jump(task.line);
+        if (task.title.startsWith('Adjust')) {
+          type('wwwciw' + task.goal.match(/\d+/)[0]);
+          press('Escape');
+        } else if (task.title.startsWith('Empty')) type('$hdi[');
+        else if (task.title.startsWith('Update')) {
+          type('$hhci"' + task.goal.split('"')[1]);
+          press('Escape');
+        } else if (task.title.startsWith('Wrap the return')) type('$hhysiw)');
+        else type(task.goal.includes('( limit )') ? '$hhysi{(' : '$hhysi{)');
+      }
+      assert.equal(element('score').textContent, (i + 1) + ' completed', task.title + ' ' + task.goal);
+    }
   }
+});
+
+test('literal search wraps both ways and substitutions support undo', () => {
+  const { press, state } = setup([{ text: 'a.a a.a\na.a', target: 'unused' }]);
+  const enter = keys => { [...keys].forEach(press); press('Enter'); };
+  enter('/a.a');
+  assert.equal(state.cursor(), 4);
+  press('N');
+  assert.equal(state.cursor(), 0);
+  press('N');
+  assert.equal(state.cursor(), 8);
+  press('n');
+  assert.equal(state.cursor(), 0);
+  enter(':s/a.a/b/g');
+  assert.equal(state.text(), 'b b\na.a');
+  press('u');
+  assert.equal(state.text(), 'a.a a.a\na.a');
 });
 
 test('arrows are intercepted in both editor modes', () => {

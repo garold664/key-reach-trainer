@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vim in Zed · Key Reach Trainer</title>
 <link rel="icon" type="image/png" href="favicon-v3-32.png">
-<link rel="stylesheet" href="vim.css?v=5cf3ee2">
+<link rel="stylesheet" href="vim.css?v=challenge35">
 </head>
 <body>
 <main class="wrap">
@@ -20,7 +20,7 @@
       <p class="target" id="target"></p>
       <div class="editor-head"><span id="editorMode">NORMAL</span><span id="filename"></span><span id="position"></span></div>
       <div class="buffer"><div aria-hidden="true" id="lines"></div><div class="editor" id="editor" contenteditable="plaintext-only" spellcheck="false" tabindex="0" role="textbox" aria-label="Vim practice editor" aria-multiline="true" aria-describedby="editorHelp"></div></div>
-      <p class="hint" id="editorHelp">Move with h j k l or jump with a line number and G. Esc returns to Normal mode. Arrow keys are disabled.</p>
+      <p class="hint" id="editorHelp">Jump with 12G, /word then Enter, n, N or %. Esc returns to Normal mode. Arrow keys are disabled.</p>
 
     </div>
     <form id="recallArea" hidden>
@@ -32,9 +32,9 @@
     <div class="actions"><button id="hint" class="secondary">Show hint</button><button id="reset" class="secondary">Reset task</button><button id="next">Next task →</button></div>
   </section>
   <div class="footer"><button id="restart" class="secondary" aria-keyshortcuts="Control+Enter">New run <kbd>Ctrl</kbd> + <kbd>Enter</kbd></button><p>Editing is a small Vim simulator, not Zed itself. Your custom keybindings and language-server actions are not executed here.</p></div>
-  <details><summary>Supported editing keys</summary><p><kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd>, <kbd>w</kbd>, <kbd>b</kbd>, <kbd>0</kbd>, <kbd>^</kbd>, <kbd>$</kbd>, <kbd>gg</kbd> and <kbd>G</kbd> move the cursor. <kbd>x</kbd>, <kbd>dw</kbd>, <kbd>cw</kbd> and <kbd>dd</kbd> edit text; <kbd>u</kbd> undoes. Use <kbd>d</kbd> or <kbd>c</kbd> with <kbd>iw</kbd>, <kbd>aw</kbd>, quotes, parentheses, brackets or braces for text objects (for example <kbd>ciw</kbd> or <kbd>di(</kbd>). <kbd>i</kbd>, <kbd>a</kbd>, <kbd>I</kbd> and <kbd>A</kbd> enter Insert mode; <kbd>Esc</kbd> returns to Normal mode.</p><p>This simulator covers the listed subset. Quotes are matched on one line; bracket objects support nesting. Some Vim features, such as general repeat counts, visual mode and registers, are not simulated.</p></details>
+  <details><summary>Supported editing keys</summary><p><kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd>, <kbd>w</kbd>, <kbd>b</kbd>, <kbd>0</kbd>, <kbd>^</kbd>, <kbd>$</kbd>, <kbd>gg</kbd> and <kbd>G</kbd> move the cursor. <kbd>x</kbd>, <kbd>dw</kbd>, <kbd>cw</kbd> and <kbd>dd</kbd> edit text; <kbd>u</kbd> undoes. Use <kbd>d</kbd> or <kbd>c</kbd> with <kbd>iw</kbd>, <kbd>aw</kbd>, quotes, parentheses, brackets or braces for text objects (for example <kbd>ciw</kbd> or <kbd>di(</kbd>). <kbd>i</kbd>, <kbd>a</kbd>, <kbd>I</kbd> and <kbd>A</kbd> enter Insert mode; <kbd>Esc</kbd> returns to Normal mode.</p><p>Jump by words with <kbd>2w</kbd> or <kbd>3b</kbd>. Search with <kbd>/text</kbd> and Enter, then <kbd>n</kbd> or <kbd>N</kbd>. Use <kbd>%</kbd> for matching brackets. Substitute literal text with <kbd>:%s/old/new/g</kbd> across the file or <kbd>:s/old/new/g</kbd> on one line. Searches are case-sensitive. Wrap a word with <kbd>ysiw)</kbd> or surround the contents of braces with spaced parentheses using <kbd>ysi{(</kbd>.</p><p>This simulator covers the listed subset. Quotes are matched on one line; bracket objects support nesting. Some Vim features, such as general repeat counts, visual mode and registers, are not simulated.</p></details>
   <p class="source">Recall questions use <a href="https://zed.dev/docs/vim">Zed's documented default Vim bindings</a>.</p>
 </main>
-<script src="vim.js?v=focus2"></script>
+<script src="vim.js?v=challenge35"></script>
 </body>
 </html>
