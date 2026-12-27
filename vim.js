@@ -444,6 +444,11 @@
     cursor = start;
   }
   function editorKey(e) {
+    if (isEscape(e)) {
+      e.preventDefault();
+      if (!finished && !e.repeat) leaveMode();
+      return;
+    }
     if (e.key.startsWith('Arrow')) {
       e.preventDefault();
       feedback('Use h, j, k or l to move in Normal mode.', 'bad');
@@ -454,22 +459,19 @@
     motion = '';
     if (key === 'Tab') return;
     if (command) {
-      if (key.length !== 1 && !['Backspace', 'Escape', 'Enter'].includes(key)) return;
+      if (key.length !== 1 && !['Backspace', 'Enter'].includes(key)) return;
       e.preventDefault();
       if (key === 'Enter') { execute(command); command = ''; }
-      else if (key === 'Escape') command = '';
       else if (key === 'Backspace') command = command.slice(0, -1);
       else command += key;
       clampCursor(); drawEditor(); checkEditing(); return;
     }
     if (mode === 'insert') {
-      if (key === 'Escape') { e.preventDefault(); mode = 'normal'; if (cursor > lineStart()) cursor--; }
-      else if (key === 'Backspace') { e.preventDefault(); if (cursor > 0) { text = text.slice(0, cursor - 1) + text.slice(cursor); cursor--; } }
+      if (key === 'Backspace') { e.preventDefault(); if (cursor > 0) { text = text.slice(0, cursor - 1) + text.slice(cursor); cursor--; } }
       else if (key === 'Enter' || key.length === 1) { e.preventDefault(); const value = key === 'Enter' ? '\n' : key; text = text.slice(0, cursor) + value + text.slice(cursor); cursor += value.length; }
       else return;
       clampCursor(); drawEditor(); checkEditing(); return;
     }
-    if (key === 'Escape') { e.preventDefault(); pending = ''; count = ''; feedback(); drawEditor(); return; }
     if (key.length !== 1) return;
     e.preventDefault();
     if (!pending && (/^[1-9]$/.test(key) || (count && key === '0'))) {
@@ -544,6 +546,19 @@
     $('editor').addEventListener(event, e => e.preventDefault());
   }
   $('editor').addEventListener('mousedown', e => { e.preventDefault(); $('editor').focus(); });
+  function isEscape(event) {
+    return ['Escape', 'CapsLock'].includes(event.key) || ['Escape', 'CapsLock'].includes(event.code)
+      || (event.ctrlKey && event.key === '[');
+  }
+  function leaveMode() {
+    if (mode === 'insert' && cursor > lineStart()) cursor--;
+    mode = 'normal';
+    command = pending = count = motion = '';
+    feedback();
+    clampCursor();
+    drawEditor();
+    checkEditing();
+  }
   // Vimium C can consume Escape and blur the editing host before keydown reaches us.
   const editorHost = $('editor');
   editorHost.addEventListener('blur', event => {
@@ -551,12 +566,21 @@
     queueMicrotask(() => {
       if (!document.hasFocus() || document.activeElement !== document.body || style === 'recall') return;
       if (mode === 'insert' || pending || command || count) {
-        editorKey({ key: 'Escape', preventDefault() {} });
+        leaveMode();
       }
       editorHost.focus({ preventScroll: true });
     });
   });
   editorHost.addEventListener('keydown', editorKey);
+  document.defaultView?.addEventListener('keydown', event => {
+    if (event.target !== editorHost || !isEscape(event)) return;
+    event.stopPropagation();
+    editorKey(event);
+  }, true);
+  // Recover a release delivered without its keydown. A completed exit is a no-op.
+  editorHost.addEventListener('keyup', event => {
+    if (!finished && isEscape(event) && (mode === 'insert' || pending || command || count)) leaveMode();
+  });
   $('recallArea').addEventListener('submit', e => {
     e.preventDefault(); if (finished) return;
     const answer = $('answer').value.trim().replace(/\s+/g, '');

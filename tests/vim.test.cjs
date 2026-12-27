@@ -188,3 +188,25 @@ test('o opens below a middle line and undo restores the buffer', () => {
   press('u');
   assert.equal(state.text(), 'one\ntwo');
 });
+
+test('Escape and Caps Lock exit insert once and cancel searches', () => {
+  const { element, press, click, state } = setup();
+  click('flowTab');
+  const release = element('editor').listeners.keyup;
+  for (const key of ['Escape', 'CapsLock']) {
+    press('A');
+    press('x');
+    press(key);
+    const at = state.cursor();
+    release({ key });
+    assert.equal(state.cursor(), at);
+    assert.match(element('editorMode').textContent, /NORMAL/);
+    press('/');
+    press('z');
+    release({ key });
+    assert.match(element('editorMode').textContent, /NORMAL/);
+    press('i');
+    release({ key });
+    assert.match(element('editorMode').textContent, /NORMAL/);
+  }
+});
