@@ -157,20 +157,20 @@ test('arrows are intercepted in both editor modes', () => {
   }
 });
 
-test('no-arrow typing carries edits and cursor through a complete run', () => {
-  const { element, press, click } = setup();
-  click('flowTab');
-  const type = value => [...value].forEach(press);
-  const step = (command, expected) => {
-    for (const key of command) press(key === '!' ? 'Escape' : key === '|' ? 'Enter' : key);
-    assert.equal(element('score').textContent, expected + ' completed');
-  };
-  step('iconst orders = [];!', 1);
-  step('A|orders.push("draft");!', 2);
-  step('/draft|ciwready!', 3);
-  step('gg/[|a"first"!', 4);
-  step('GA|console.log(orders);!', 5);
-  step('/log|ciwinfo!', 6);
-  step('ggIexport !', 7);
-  assert.match(element('feedback').textContent, /All edits complete/);
+test('no-arrow runs vary and every displayed hint solves its checkpoint', () => {
+  const { element, press, click, state } = setup([], Math.random);
+  let previous;
+  for (let run = 0; run < 20; run++) {
+    click('flowTab');
+    assert.notEqual(state.task().goal, previous);
+    previous = state.task().goal;
+    for (let i = 1; i <= 30; i++) {
+      const { hint, target } = state.task();
+      for (const key of hint) press(({ '↵': 'Enter', '⎋': 'Escape', '␣': ' ' })[key] || key);
+      assert.equal(state.text(), target, hint);
+      assert.equal(element('score').textContent, i + ' completed', hint);
+    }
+    assert.equal(state.text().split('\n').length, 15);
+    assert.match(element('feedback').textContent, /All edits complete/);
+  }
 });

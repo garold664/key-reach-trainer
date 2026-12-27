@@ -30,7 +30,7 @@ The site is hosted with GitHub Pages from the `main` branch. Changes pushed to t
 
 ## No-arrow typing
 
-Practice alternating between typing and Vim navigation in the No-arrow typing mode. Complete seven connected edits in one file using Insert and Normal mode. Arrow keys are blocked. Reset task restores the current checkpoint, and Ctrl + Enter starts a new run.
+Practice alternating between typing and Vim navigation in the No-arrow typing mode. Write 15 lines of project notes and JavaScript, then revise each group of five in random order for 30 tasks in one file using Insert and Normal mode. Arrow keys are blocked. Reset task restores the current checkpoint, and Ctrl + Enter starts a new run.
 
 ## Vim code challenge
 

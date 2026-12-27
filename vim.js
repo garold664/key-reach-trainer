@@ -141,30 +141,97 @@
       return { ...task, text, target, goal, line, category, description };
     });
   }
+  let lastProject;
   function flowRun() {
-    const topics = ['tasks', 'notes', 'orders', 'messages', 'reports'];
-    const topic = topics[Math.floor(Math.random() * topics.length)];
-    const title = topic[0].toUpperCase() + topic.slice(1);
-    const first = 'const ' + topic + ' = [];';
-    const second = first + '\n' + topic + '.push("draft");';
-    const third = second.replace('draft', 'ready');
-    const fourth = third.replace('[]', '["first"]');
-    const fifth = fourth + '\nconsole.log(' + topic + ');';
-    const sixth = fifth.replace('console.log', 'console.info');
-    const seventh = sixth.replace('const ', 'export const ');
-    const steps = [
-      ['Write the first line', 'Type the declaration shown below, then press Esc.', '', first, 'Press i, type the line, then Esc.'],
-      ['Add another line', 'Add the second line shown below, then press Esc.', first, second, 'Use A, then Enter. Type the second line and press Esc.'],
-      ['Change a word', 'Change draft to ready, then press Esc.', second, third, 'Search with /draft and Enter, then use ciw, type ready and press Esc.'],
-      ['Fill the array', 'Return to the first line and insert the value inside the brackets.', third, fourth, 'Use gg, search for [ with /[ and Enter, then a, type "first" and Esc.'],
-      ['Add a log line', 'Go to the last line and add the console line shown below.', fourth, fifth, 'Use G, A, Enter, type the line, then Esc.'],
-      ['Change the log method', 'Replace log with info.', fifth, sixth, 'Search for /log and Enter, then ciw, type info and press Esc.'],
-      ['Export the declaration', 'Go back to the first line and add export before const.', sixth, seventh, 'Use gg, I, type export followed by a space, then Esc.']
+    const projects = [
+      ['atlas', 'map tiles', 'north'], ['harbor', 'ferry routes', 'coast'],
+      ['grove', 'tree surveys', 'park'], ['orbit', 'satellite images', 'sky'],
+      ['pulse', 'heart rate samples', 'clinic'], ['studio', 'audio tracks', 'stage'],
+      ['shelf', 'library loans', 'branch'], ['prism', 'color palettes', 'gallery']
     ];
-    return steps.map(([name, description, text, target, hint]) => {
-      const category = 'No arrows · ' + title;
-      return { title: name, description, text, target, hint, category };
-    });
+    const first = pick(projects.filter(([name]) => name !== lastProject));
+    lastProject = first[0];
+    const others = shuffle(projects.filter(project => project !== first));
+    const tasks = [], lines = [];
+    const number = () => 10 + Math.floor(Math.random() * 80);
+
+    function write(row, goal, title, keys) {
+      const text = lines.join('\n');
+      lines[row] = goal;
+      const target = lines.join('\n');
+      const line = row + 1;
+      const category = 'No arrows · Line ' + line;
+      const description = 'Match the goal line, then press Esc. Keep all other lines intact.';
+      const hint = keys.replaceAll(' ', '␣') + '⎋';
+      tasks.push({ text, target, line, goal, title, category, description, hint });
+    }
+
+    for (const [name, subject, zone] of [first, ...others.slice(0, 2)]) {
+      const start = lines.length;
+      const owner = pick(['Mira', 'Theo', 'Nora', 'Jules', 'Sam']);
+      const day = pick(['Monday', 'Tuesday', 'Thursday', 'Friday']);
+      const method = pick(['load', 'fetch', 'collect', 'read']);
+      const limit = number();
+      const quote = pick(['draft', 'pending', 'private']);
+      const label = name + 'Status';
+      const action = pick(['Review', 'Check', 'Update', 'Verify']);
+      const rows = [
+        '// ' + action + ' the ' + subject + ' before ' + day + '.',
+        'const ' + name + ' = await ' + method + '("' + zone + '", ' + limit + ');',
+        '// ' + owner + ' will ' + pick(['test the new filter', 'inspect the results', 'review the latest batch']) + '.',
+        'const ' + label + ' = "' + quote + '";',
+        pick(['send', 'publish', 'save']) + '(' + name + ', ' + label + ');'
+      ];
+      for (const goal of rows) {
+        const keys = lines.length ? 'GA↵' : 'i';
+        write(lines.length, goal, lines.length ? 'Add a line at the end' : 'Write the opening note', keys + goal);
+      }
+
+      const edits = [
+        () => {
+          const next = pick(['Saturday', 'Sunday', 'Wednesday']);
+          write(start, rows[0].replace(day, next), 'Move the deadline to ' + next,
+            (start + 1) + 'G$bciw' + next);
+        },
+        () => {
+          const row = start + 1;
+          if (Math.random() < 0.5) {
+            const size = String(limit + number());
+            write(row, rows[1].replace(String(limit), size), 'Increase the batch size to ' + size,
+              (row + 1) + 'G$hhciw' + size);
+            return;
+          }
+          const next = zone + pick(['-east', '-west', '-central']);
+          write(row, rows[1].replace(zone, next), 'Change the source to ' + next,
+            '/' + zone + '↵ci"' + next);
+        },
+        () => {
+          const row = start + 2;
+          if (Math.random() < 0.5) {
+            const next = pick(['Alex', 'Kai', 'Leah']);
+            write(row, rows[2].replace(owner, next), 'Assign the review to ' + next,
+              (row + 1) + 'Gwciw' + next);
+            return;
+          }
+          const suffix = pick([' before lunch', ' after the demo', ' at noon', ' tomorrow']);
+          const goal = rows[2].slice(0, -1) + suffix + '.';
+          write(row, goal, 'Add a time to the review note', (row + 1) + 'G$i' + suffix);
+        },
+        () => {
+          const row = start + 3;
+          const next = pick(['ready', 'approved', 'public']);
+          write(row, rows[3].replace(quote, next), 'Set the status to ' + next,
+            (row + 1) + 'G$hci"' + next);
+        },
+        () => {
+          const row = start + 4;
+          const prefix = pick(['await ', 'void ']);
+          write(row, prefix + rows[4], 'Prefix the final call with ' + prefix.trim(), (row + 1) + 'GI' + prefix);
+        }
+      ];
+      for (const edit of shuffle(edits)) edit();
+    }
+    return tasks;
   }
   let count = '';
   let style = 'editing', list = [], index = 0, completed = new Set(), finished = false;
@@ -193,7 +260,7 @@
     $('flowTab').setAttribute('aria-pressed', style === 'flow');
     $('blockTab').setAttribute('aria-pressed', style === 'block');
     $('next').hidden = style === 'block' || style === 'flow';
-    $('filename').textContent = style === 'block' ? filename : 'practice.txt';
+    $('filename').textContent = style === 'block' ? filename : style === 'flow' ? 'projects.js' : 'practice.txt';
     $('category').textContent = task.category; $('taskTitle').textContent = task.title;
     $('taskDescription').textContent = task.description || 'Type the default command for this action.';
     $('editingArea').hidden = style === 'recall'; $('recallArea').hidden = style !== 'recall';
@@ -202,7 +269,7 @@
     $('hint').textContent = 'Show hint'; feedback(); updateProgress();
     if (style !== 'recall') {
       text = task.text; cursor = task.cursor ?? 0; $('target').textContent = task.target === undefined ? 'Move the highlighted cursor to the requested position.' : `Goal: ${task.target || '(empty line)'}`;
-      if (style === 'block') $('target').textContent = (task.all ? 'Goal · entire file' : 'Goal · line ' + task.line) + '\n' + task.goal;
+      if (style === 'flow' || style === 'block') $('target').textContent = (task.all ? 'Goal · entire file' : 'Goal · line ' + task.line) + '\n' + task.goal;
       drawEditor(); $('editor').focus();
     } else { $('answer').value = ''; $('answer').focus(); }
   }
@@ -466,7 +533,7 @@
     if (current().answer.includes(answer)) { complete(); return; }
     feedback('Not quite. Try again or show a hint.', 'bad');
   });
-  $('hint').addEventListener('click', () => { feedback(current().hint); if (style !== 'recall') $('editor').focus(); else $('answer').focus(); });
+  $('hint').addEventListener('click', () => { feedback(current().hint + (style === 'flow' ? '   (␣ space · ↵ Enter · ⎋ Esc)' : '')); if (style !== 'recall') $('editor').focus(); else $('answer').focus(); });
   $('reset').addEventListener('click', loadTask);
   $('next').addEventListener('click', () => {
     if (index + 1 < list.length) { index++; loadTask(); return; }
