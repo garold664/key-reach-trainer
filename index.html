@@ -480,8 +480,10 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
      ------------------------------------------------------------------ */
   const pinkyLeft = { ControlLeft: 'L Ctrl', ShiftLeft: 'L Shift', CapsLock: 'Caps Lock', Tab: 'Tab', Backquote: '`', Digit1: '1' };
   const pinkyRight = { Digit0: '0', Minus: '-', Equal: '=', Backspace: 'Backspace', BracketLeft: '[', BracketRight: ']', Backslash: '\\', MainEnter: 'Enter', ShiftRight: 'R Shift', ControlRight: 'R Ctrl' };
-  const pinkyLabels = { ...pinkyLeft, ...pinkyRight };
-  const pinkyHand = key => key in pinkyLeft ? 'Left pinky' : 'Right pinky';
+  const pinkyTargets = { ...pinkyLeft, ...pinkyRight };
+  const pinkyLabels = { ...pinkyTargets, KeyA: 'A', Semicolon: ';' };
+  const pinkyPairs = () => modeId === 'pinkies' && C.style === 'reach';
+  const pinkyHand = key => key === 'KeyA' || key in pinkyLeft ? 'Left pinky' : 'Right pinky';
   const MODES = {
     numbers: {
       label: 'Number row', tag: '1–0', kind: 'text',
@@ -593,17 +595,18 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
 
     pinkies: {
       label: 'Pinkies', tag: 'Ctrl Shift Tab', kind: 'keys', noEnter: true,
-      keys: Object.keys(pinkyLabels),
+      keys: Object.keys(pinkyTargets),
+      homeKeys: ['KeyA', 'Semicolon'],
       groups: [Object.keys(pinkyLeft), Object.keys(pinkyRight)],
       groupNames: ['Left pinky', 'Right pinky'], autoGrid: 106,
-      styles: [['balanced', 'Balanced'], ['random', 'Random']],
+      styles: [['reach', 'Reach & return'], ['balanced', 'Balanced'], ['random', 'Random']],
       defaults: { style: 'balanced', lenType: 'count', time: 60, count: 60, weak: false },
-      countUnit: 'keys', speed: { unit: 'keys/min', label: 'Keys / min' },
+      get countUnit() { return pinkyPairs() ? 'pairs' : 'keys'; }, speed: { unit: 'keys/min', label: 'Keys / min' },
       keyColor: () => 'var(--pinky)', keyTitle: pinkyHand,
       keyLabel: key => pinkyLabels[key],
       capHTML: key => pinkyLabels[key], capClass: () => 'pinky-cap',
       legend: '<span>L and R indicate the side of the keyboard. Red tint shows your miss rate.</span>',
-      note: 'Tap and release one key at a time. Return to A and ; between reaches. If Caps Lock is mapped to Esc, press it normally. Both keys count as Caps Lock here. Use Ctrl + Enter to restart.',
+      note: 'Tap and release one key at a time. In Reach &amp; return, press A after each left-hand key and ; after each right-hand key. Each pair counts once. If Caps Lock is mapped to Esc, press it normally. Both keys count as Caps Lock here. Use Ctrl + Enter to restart.',
       overlay: 'Click here, then tap the highlighted key',
       touchNote: 'Connect a physical keyboard to practice pinky reaches.',
       hint(key) {
@@ -611,6 +614,11 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
         return { key, html };
       },
       gen(ctx) {
+        if (ctx.style === 'reach') {
+          const key = ctx.pickKey();
+          const home = key in pinkyLeft ? 'KeyA' : 'Semicolon';
+          return [key, home];
+        }
         if (ctx.style === 'random' || ctx.weak) return [ctx.pickKey()];
         const keys = ctx.allowed.slice();
         for (let i = keys.length - 1; i > 0; i--) {
@@ -927,6 +935,7 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
     frag.append(s, '​'); spans.push(s); S.seq.push(k);
   }
   function appendKeys(n) {
+    if (pinkyPairs()) n *= 2;
     const frag = document.createDocumentFragment();
     let added = 0;
     while (added < n) {
@@ -1048,6 +1057,7 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
     return r;
   }
   function left() {
+    if (pinkyPairs()) return Math.ceil((S.seq.length - S.idx) / 2);
     if (M.kind === 'keys') return S.seq.slice(S.idx).filter(k => k !== 'Enter').length;
     const n = S.typed.length; let done = 0;
     for (const e of S.ends) if (n >= e) done++;
@@ -1072,7 +1082,7 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
     tape.classList.remove('typing');
     const r = calc();
     const ks = keyStats[modeId] || (keyStats[modeId] = {});
-    for (const k of [...M.keys, 'Enter']) {
+    for (const k of [...M.keys, ...(M.homeKeys || []), 'Enter']) {
       if (!S.hits[k] && !S.errs[k]) continue;
       const s = ks[k] || { hits: 0, errs: 0 };
       s.hits += S.hits[k] || 0; s.errs += S.errs[k] || 0; ks[k] = s;
@@ -1092,7 +1102,7 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
   }
 
   /* ---------- results & history ---------- */
-  function topMissed() { return [...M.keys, 'Enter'].filter(k => S.errs[k]).sort((a, b) => S.errs[b] - S.errs[a]).slice(0, 3); }
+  function topMissed() { return [...M.keys, ...(M.homeKeys || []), 'Enter'].filter(k => S.errs[k]).sort((a, b) => S.errs[b] - S.errs[a]).slice(0, 3); }
   function renderResult(r, entry, best) {
     const el = $('result'); el.className = 'result';
     const misses = topMissed();
@@ -1162,7 +1172,8 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
     row.className = 'row' + (M.chords ? ' chordrow' : '') + (M.readonlyKeys ? ' readonly' : '');
     $('guideTitle').textContent = M.guideTitle || 'Keys in this drill';
     $('guideTxt').textContent = M.guideHint || 'Click a key to leave it out or add it back.';
-    M.groups.forEach((g, gi) => {
+    M.groups.forEach((group, gi) => {
+      const g = pinkyPairs() ? [...group, M.homeKeys[gi]] : group;
       const grp = document.createElement('div'); grp.className = 'grp';
       grp.style.gridTemplateColumns = `repeat(${g.length}, minmax(0, 1fr))`;
       grp.style.flex = M.stackGroups ? '1 1 calc(100% - 110px)' : `${g.length} 1 ${g.length * 40}px`;
@@ -1171,6 +1182,7 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
       g.forEach(k => {
         const b = document.createElement('button');
         b.className = 'key'; b.type = 'button'; b.dataset.k = k;
+        if (M.homeKeys?.includes(k)) b.disabled = true;
         b.style.setProperty('--f', M.keyColor(k));
         b.innerHTML = `<div class="heat"></div><span>${M.keyHTML ? M.keyHTML(k) : M.keyLabel ? M.keyLabel(k) : k}</span>`;
         grp.appendChild(b); keyEls[k] = b;
@@ -1190,7 +1202,7 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
   }
   function syncKeys() {
     for (const k in keyEls) {
-      const on = k === 'Enter' ? C.enter : C.keys.includes(k);
+      const on = k === 'Enter' ? C.enter : M.homeKeys?.includes(k) || C.keys.includes(k);
       keyEls[k].setAttribute('aria-pressed', on);
       keyEls[k].setAttribute('aria-label', `${M.keyLabel && k !== 'Enter' ? M.keyLabel(k) : k}, ${on ? 'included' : 'left out'}`);
     }
@@ -1214,7 +1226,7 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
     const item = M.kind === 'text' ? S.text[S.typed.length] : S.seq[S.idx];
     const h = item === ENTER || item === 'Enter' ? { key: 'Enter', html: 'Next: <b>Enter</b> · right pinky' } : M.hint(item);
     if (lastNext) lastNext.classList.remove('next');
-    lastNext = h.key && keyEls[h.key] && (h.key === 'Enter' || C.keys.includes(h.key)) ? keyEls[h.key] : null;
+    lastNext = h.key && keyEls[h.key] && (h.key === 'Enter' || M.homeKeys?.includes(h.key) || C.keys.includes(h.key)) ? keyEls[h.key] : null;
     if (lastNext) lastNext.classList.add('next');
     $('finger').innerHTML = h.html;
   }
@@ -1262,7 +1274,7 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
     const next = ids[(i + (e.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length];
     e.preventDefault(); if (next === 'vim') { location.href = 'vim.html'; return; } selectMode(next); $('tabs').querySelector(`[data-m="${next}"]`).focus();
   });
-  $('styleSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || locked()) return; C.style = b.dataset.v; changed(); });
+  $('styleSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || locked()) return; C.style = b.dataset.v; if (M.homeKeys) { renderGuide(); renderHeat(); } changed(); });
   $('lenSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || locked()) return; C.lenType = b.dataset.v; changed(); });
   $('lenVal').addEventListener('change', e => {
     if (locked()) { renderControls(); return; }
