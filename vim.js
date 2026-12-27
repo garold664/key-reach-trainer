@@ -152,7 +152,7 @@
     const first = pick(projects.filter(([name]) => name !== lastProject));
     lastProject = first[0];
     const others = shuffle(projects.filter(project => project !== first));
-    const tasks = [], lines = [];
+    const tasks = [], lines = [], revisions = [], notes = [];
     const number = () => 10 + Math.floor(Math.random() * 80);
 
     function write(row, goal, title, keys) {
@@ -182,10 +182,14 @@
         'const ' + label + ' = "' + quote + '";',
         pick(['send', 'publish', 'save']) + '(' + name + ', ' + label + ');'
       ];
-      for (const goal of rows) {
-        const keys = lines.length ? 'GA↵' : 'i';
-        write(lines.length, goal, lines.length ? 'Add a line at the end' : 'Write the opening note', keys + goal);
-      }
+      lines.push(...rows, '');
+      notes.push([
+        '// ' + name + ' handoff:',
+        ' ' + pick(['compare the', 'check the', 'validate the']),
+        ' ' + subject,
+        ' ' + pick(['against the baseline', 'with the team', 'before release']),
+        ' and ' + pick(['flag any gaps.', 'record the results.', 'share a summary.'])
+      ]);
 
       const edits = [
         () => {
@@ -229,7 +233,21 @@
           write(row, prefix + rows[4], 'Prefix the final call with ' + prefix.trim(), (row + 1) + 'GI' + prefix);
         }
       ];
-      for (const edit of shuffle(edits)) edit();
+      revisions.push(...edits);
+    }
+
+    lines.push('// Handoff notes');
+    const queue = shuffle(revisions);
+    for (const note of notes) {
+      const row = lines.length;
+      for (const [part, chunk] of note.entries()) {
+        const goal = (lines[row] || '') + chunk;
+        const title = part ? 'Return and append “' + chunk.trim() + '”' : 'Open a line below the last line';
+        const keys = (part ? 'GA' : 'Go') + chunk;
+        write(row, goal, title, keys);
+        const revise = queue.pop();
+        revise();
+      }
     }
     return tasks;
   }
@@ -245,7 +263,12 @@
     const before = document.createTextNode(text.slice(0, cursor));
     const caret = document.createElement('span'); caret.className = 'cursor'; caret.textContent = !text[cursor] || text[cursor] === '\n' ? ' ' : text[cursor];
     const after = document.createTextNode(text.slice(cursor + (text[cursor] === '\n' ? 0 : 1)));
-    editor.append(before, caret, after); $('editorMode').textContent = command || mode.toUpperCase() + ' ' + count + pending;
+    editor.append(before, caret, after);
+    const active = command ? (command.startsWith('/') ? 'search' : 'command') : mode;
+    const label = { normal: 'NORMAL · Move', insert: 'INSERT · Type', search: 'SEARCH', command: 'COMMAND' };
+    $('editorMode').textContent = label[active] + ' ' + (command || count + pending);
+    $('editorMode').setAttribute('data-mode', active);
+    editor.setAttribute('data-mode', active);
     const pane = editor.parentElement;
     if (pane) {
       const y = caret.offsetTop, x = caret.offsetLeft;
@@ -498,6 +521,13 @@
         x: () => { if (cursor < lineEnd()) { saveUndo(); text = text.slice(0, cursor) + text.slice(cursor + 1); } },
         d: () => { pending = 'd'; }, c: () => { pending = 'c'; },
         u: () => { const previous = undo.pop(); if (previous) { text = previous.text; cursor = previous.cursor; } },
+        o: () => {
+          saveUndo();
+          const end = lineEnd();
+          text = text.slice(0, end) + '\n' + text.slice(end);
+          cursor = end + 1;
+          mode = 'insert';
+        },
         i: () => { saveUndo(); mode = 'insert'; }, a: () => { saveUndo(); mode = 'insert'; if (cursor < lineEnd()) cursor++; },
         I: () => { saveUndo(); const start = lineStart(), line = text.slice(start, lineEnd()); mode = 'insert'; cursor = start + line.search(/\S|$/); },
         A: () => { saveUndo(); const end = lineEnd(); mode = 'insert'; cursor = end; }

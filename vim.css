@@ -16,3 +16,10 @@
 .buffer { position:relative; max-height:42vh; overflow:auto; align-items:flex-start; }
 .buffer .editor { min-width:max-content; overflow:visible; }
 .editor-head { flex-wrap:wrap; overflow-wrap:anywhere; }
+
+#editorMode { padding: 3px 8px; border-radius: 4px; background: var(--accent); color: var(--bg); white-space: pre-wrap; }
+.editor-head { align-items: center; }
+#editorMode[data-mode="insert"] { background: var(--ok); }
+.editor[data-mode="insert"] .cursor { background: transparent; color: inherit; box-shadow: inset 2px 0 var(--ok); }
+#editorMode:is([data-mode="search"], [data-mode="command"]) { background: var(--ink); }
+.editor:is([data-mode="search"], [data-mode="command"]) .cursor { background: transparent; color: inherit; outline: 1px solid currentColor; }

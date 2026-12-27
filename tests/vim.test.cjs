@@ -164,13 +164,27 @@ test('no-arrow runs vary and every displayed hint solves its checkpoint', () => 
     click('flowTab');
     assert.notEqual(state.task().goal, previous);
     previous = state.task().goal;
+    assert.equal(state.text().split('\n').length, 19);
     for (let i = 1; i <= 30; i++) {
+      assert.equal(state.task().line > 19, i % 2 === 1);
       const { hint, target } = state.task();
       for (const key of hint) press(({ '↵': 'Enter', '⎋': 'Escape', '␣': ' ' })[key] || key);
       assert.equal(state.text(), target, hint);
       assert.equal(element('score').textContent, i + ' completed', hint);
     }
-    assert.equal(state.text().split('\n').length, 15);
+    assert.equal(state.text().split('\n').length, 22);
     assert.match(element('feedback').textContent, /All edits complete/);
   }
+});
+
+test('o opens below a middle line and undo restores the buffer', () => {
+  const { element, press, state } = setup([{ text: 'one\ntwo', cursor: 1, target: 'unused' }]);
+  press('o');
+  assert.match(element('editorMode').textContent, /INSERT/);
+  press('x');
+  press('Escape');
+  assert.equal(state.text(), 'one\nx\ntwo');
+  assert.match(element('editorMode').textContent, /NORMAL/);
+  press('u');
+  assert.equal(state.text(), 'one\ntwo');
 });
