@@ -77,6 +77,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .tape.focused { border-color: var(--accent); }
 .viewport { height: calc(3 * 1.9em); overflow: hidden; font-family: var(--mono); font-size: clamp(20px, 3.4vw, 28px); line-height: 1.9em; }
 .text { transition: transform 120ms ease; overflow-wrap: anywhere; }
+.pinky-cap { white-space: nowrap; }
 .text.caps { font-size: 0.78em; }
 .w { display: inline-block; white-space: nowrap; }
 .c { color: var(--pending); position: relative; }
@@ -477,6 +478,10 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
      kind 'keys': the user presses discrete keys; gen() returns an array of key names
                   (matched against KeyboardEvent.key) and accepts(e) says which presses count.
      ------------------------------------------------------------------ */
+  const pinkyLeft = { ControlLeft: 'L Ctrl', ShiftLeft: 'L Shift', CapsLock: 'Caps Lock', Tab: 'Tab', Backquote: '`', Digit1: '1' };
+  const pinkyRight = { Digit0: '0', Minus: '-', Equal: '=', Backspace: 'Backspace', BracketLeft: '[', BracketRight: ']', Backslash: '\\', MainEnter: 'Enter', ShiftRight: 'R Shift', ControlRight: 'R Ctrl' };
+  const pinkyLabels = { ...pinkyLeft, ...pinkyRight };
+  const pinkyHand = key => key in pinkyLeft ? 'Left pinky' : 'Right pinky';
   const MODES = {
     numbers: {
       label: 'Number row', tag: '1–0', kind: 'text',
@@ -586,6 +591,35 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
       }
     },
 
+    pinkies: {
+      label: 'Pinkies', tag: 'Ctrl Shift Tab', kind: 'keys', noEnter: true,
+      keys: Object.keys(pinkyLabels),
+      groups: [Object.keys(pinkyLeft), Object.keys(pinkyRight)],
+      groupNames: ['Left pinky', 'Right pinky'], autoGrid: 106,
+      styles: [['balanced', 'Balanced'], ['random', 'Random']],
+      defaults: { style: 'balanced', lenType: 'count', time: 60, count: 60, weak: false },
+      countUnit: 'keys', speed: { unit: 'keys/min', label: 'Keys / min' },
+      keyColor: () => 'var(--pinky)', keyTitle: pinkyHand,
+      keyLabel: key => pinkyLabels[key],
+      capHTML: key => pinkyLabels[key], capClass: () => 'pinky-cap',
+      legend: '<span>L and R indicate the side of the keyboard. Red tint shows your miss rate.</span>',
+      note: 'Tap and release one key at a time. Return to A and ; between reaches. Caps Lock toggles on your keyboard. Check it after practice. Press Esc to reset.',
+      overlay: 'Click here, then tap the highlighted key',
+      touchNote: 'Connect a physical keyboard to practice pinky reaches.',
+      hint(key) {
+        const html = key ? `Next: <b>${pinkyLabels[key]}</b> · ${pinkyHand(key)}` : '';
+        return { key, html };
+      },
+      gen(ctx) {
+        if (ctx.style === 'random' || ctx.weak) return [ctx.pickKey()];
+        const keys = ctx.allowed.slice();
+        for (let i = keys.length - 1; i > 0; i--) {
+          const j = rint(0, i);
+          [keys[i], keys[j]] = [keys[j], keys[i]];
+        }
+        return keys;
+      }
+    },
     ring: {
       label: 'Ring fingers', tag: '2 F2 · 9 F8', kind: 'keys',
       keys: [...RING_L, ...RING_R],
@@ -898,7 +932,7 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
     while (added < n) {
       let tok = M.gen(S.ctx);
       for (let t = 0; t < 3 && S.ctx.allowed.length > 1 && tok[0] === S.seq[S.seq.length - 1]; t++) tok = M.gen(S.ctx);
-      if (tok.length > 1 && tok[0] === S.seq[S.seq.length - 1]) tok = tok.slice(1);
+      if (tok.length > 1 && tok[0] === S.seq[S.seq.length - 1]) tok = modeId === 'pinkies' ? tok.slice(1).concat(tok[0]) : tok.slice(1);
       for (const k of tok) { if (added >= n) break; pushCap(k, frag); added++; S.sinceEnter++; }
       if (C.enter && (S.sinceEnter >= S.nextEnter || (added >= n && C.lenType === 'count'))) {   // Enter after every 3–5 keys, and to finish
         pushCap('Enter', frag); S.sinceEnter = 0; S.nextEnter = rint(3, 5);
@@ -1346,7 +1380,17 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
     }
     held.add(normCode(e.code)); updateHeld();
     if (M.chords) { chordKey(e, ae, inField); return; }
-    const isKeyDrill = M.kind === 'keys' && (M.accepts(e) || (C.enter && e.key === 'Enter'));
+    if (modeId === 'pinkies' && !inField && !S.done && !e.metaKey && !e.altKey &&
+        (!e.ctrlKey || e.key === 'Control') && (ae === input || ae === document.body)) {
+      // MainEnter is a regular target, independent of the optional Enter group separator.
+      const key = e.code === 'Enter' ? 'MainEnter' : e.code;
+      if (key in pinkyLabels || e.key.length === 1) {
+        e.preventDefault();
+        if (!e.repeat) pressKey(key);
+        return;
+      }
+    }
+    const isKeyDrill = M.kind === 'keys' && (M.accepts?.(e) || (C.enter && e.key === 'Enter'));
     if (isKeyDrill && (!inField || /^F\d/.test(e.key))) e.preventDefault();   // stop the browser's own F-key actions
     if (inField) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
