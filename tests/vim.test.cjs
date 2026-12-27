@@ -16,7 +16,7 @@ function setup(extraTasks = [], random = () => 0.5) {
   let source = fs.readFileSync(path.join(__dirname, '..', 'vim.js'), 'utf8');
   source = source.replace("  let style = 'editing'", `  editing.unshift(...${JSON.stringify(extraTasks)});\n  let style = 'editing'`);
   const state = {};
-  source = source.replace('  start("block");', '  Object.assign(state, { task: current, cursor: () => cursor, text: () => text }); start("block");');
+  source = source.replace('  if (typeof location', '  Object.assign(state, { task: current, cursor: () => cursor, text: () => text });\n  if (typeof location');
   vm.runInNewContext(source, { document, Math: math, Set, state });
   const press = key => element('editor').listeners.keydown({ key, preventDefault() {} });
   const click = id => element(id).listeners.click();
@@ -155,4 +155,22 @@ test('arrows are intercepted in both editor modes', () => {
       assert.equal(prevented, true);
     }
   }
+});
+
+test('no-arrow typing carries edits and cursor through a complete run', () => {
+  const { element, press, click } = setup();
+  click('flowTab');
+  const type = value => [...value].forEach(press);
+  const step = (command, expected) => {
+    for (const key of command) press(key === '!' ? 'Escape' : key === '|' ? 'Enter' : key);
+    assert.equal(element('score').textContent, expected + ' completed');
+  };
+  step('iconst orders = [];!', 1);
+  step('A|orders.push("draft");!', 2);
+  step('/draft|ciwready!', 3);
+  step('gg/[|a"first"!', 4);
+  step('GA|console.log(orders);!', 5);
+  step('/log|ciwinfo!', 6);
+  step('ggIexport !', 7);
+  assert.match(element('feedback').textContent, /All edits complete/);
 });

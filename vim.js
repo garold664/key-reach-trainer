@@ -141,6 +141,31 @@
       return { ...task, text, target, goal, line, category, description };
     });
   }
+  function flowRun() {
+    const topics = ['tasks', 'notes', 'orders', 'messages', 'reports'];
+    const topic = topics[Math.floor(Math.random() * topics.length)];
+    const title = topic[0].toUpperCase() + topic.slice(1);
+    const first = 'const ' + topic + ' = [];';
+    const second = first + '\n' + topic + '.push("draft");';
+    const third = second.replace('draft', 'ready');
+    const fourth = third.replace('[]', '["first"]');
+    const fifth = fourth + '\nconsole.log(' + topic + ');';
+    const sixth = fifth.replace('console.log', 'console.info');
+    const seventh = sixth.replace('const ', 'export const ');
+    const steps = [
+      ['Write the first line', 'Type the declaration shown below, then press Esc.', '', first, 'Press i, type the line, then Esc.'],
+      ['Add another line', 'Add the second line shown below, then press Esc.', first, second, 'Use A, then Enter. Type the second line and press Esc.'],
+      ['Change a word', 'Change draft to ready, then press Esc.', second, third, 'Search with /draft and Enter, then use ciw, type ready and press Esc.'],
+      ['Fill the array', 'Return to the first line and insert the value inside the brackets.', third, fourth, 'Use gg, search for [ with /[ and Enter, then a, type "first" and Esc.'],
+      ['Add a log line', 'Go to the last line and add the console line shown below.', fourth, fifth, 'Use G, A, Enter, type the line, then Esc.'],
+      ['Change the log method', 'Replace log with info.', fifth, sixth, 'Search for /log and Enter, then ciw, type info and press Esc.'],
+      ['Export the declaration', 'Go back to the first line and add export before const.', sixth, seventh, 'Use gg, I, type export followed by a space, then Esc.']
+    ];
+    return steps.map(([name, description, text, target, hint]) => {
+      const category = 'No arrows · ' + title;
+      return { title: name, description, text, target, hint, category };
+    });
+  }
   let count = '';
   let style = 'editing', list = [], index = 0, completed = new Set(), finished = false;
   let text = '', cursor = 0, mode = 'normal', pending = '', undo = [];
@@ -165,8 +190,9 @@
   function updateProgress() { $('progress').textContent = `Task ${index + 1} of ${list.length}`; $('score').textContent = `${completed.size} completed`; }
   function loadTask() {
     const task = current(); finished = false; command = ''; count = ''; pending = ''; undo = []; mode = 'normal';
+    $('flowTab').setAttribute('aria-pressed', style === 'flow');
     $('blockTab').setAttribute('aria-pressed', style === 'block');
-    $('next').hidden = style === 'block';
+    $('next').hidden = style === 'block' || style === 'flow';
     $('filename').textContent = style === 'block' ? filename : 'practice.txt';
     $('category').textContent = task.category; $('taskTitle').textContent = task.title;
     $('taskDescription').textContent = task.description || 'Type the default command for this action.';
@@ -180,14 +206,14 @@
       drawEditor(); $('editor').focus();
     } else { $('answer').value = ''; $('answer').focus(); }
   }
-  function start(nextStyle = style) { search = ''; style = nextStyle; list = style === 'block' ? codeRun() : shuffle(style === 'editing' ? editing : recall); index = 0; completed = new Set(); loadTask(); }
+  function start(nextStyle = style) { search = ''; style = nextStyle; list = style === 'flow' ? flowRun() : style === 'block' ? codeRun() : shuffle(style === 'editing' ? editing : recall); index = 0; completed = new Set(); loadTask(); }
   function complete() { if (finished) return; finished = true; completed.add(index); updateProgress(); feedback('Correct! Use Next task to continue.', 'ok'); }
   function checkEditing() {
     const task = current();
     const reached = task.target !== undefined ? text === task.target && mode === 'normal' : text === task.text && mode === 'normal' && cursor === task.targetCursor;
     if (!reached || (task.via && motion !== task.via)) return;
     complete();
-    if (style !== 'block') return;
+    if (style !== 'block' && style !== 'flow') return;
     if (index + 1 === list.length) {
       feedback('All edits complete! Press Ctrl + Enter for a fresh run.', 'ok');
       return;
@@ -415,6 +441,7 @@
     clampCursor(); drawEditor(); checkEditing();
   }
 
+  $('flowTab').addEventListener('click', () => start('flow'));
   $('blockTab').addEventListener('click', () => start('block'));
   for (const event of ['beforeinput', 'paste', 'drop', 'cut']) {
     $('editor').addEventListener(event, e => e.preventDefault());
@@ -449,5 +476,6 @@
   $('recallTab').addEventListener('click', () => start('recall'));
   $('restart').addEventListener('click', () => start());
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) { e.preventDefault(); if (!e.repeat) start(); } }, true);
-  start("block");
+  if (typeof location !== 'undefined' && location.hash === '#no-arrows') start('flow');
+  else start("block");
 })();

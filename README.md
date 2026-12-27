@@ -28,6 +28,10 @@ Open `index.html` in a browser. The app needs no build or installation step; kee
 
 The site is hosted with GitHub Pages from the `main` branch. Changes pushed to that branch are deployed automatically.
 
+## No-arrow typing
+
+Practice alternating between typing and Vim navigation in the No-arrow typing mode. Complete seven connected edits in one file using Insert and Normal mode. Arrow keys are blocked. Reset task restores the current checkpoint, and Ctrl + Enter starts a new run.
+
 ## Vim code challenge
 
 [Practice in one file](https://garold664.github.io/key-reach-trainer/vim.html) with 35 tasks in a generated JavaScript file. Jump with a line number and G, then edit using Vim commands. Return to Normal mode to check the entire file. Each successful edit carries forward. Reset task restores the current checkpoint. Ctrl + Enter generates a fresh file. Practice literal search with `/`, `n` and `N`, matching brackets with `%`, surrounding text objects with `ysiw)` or `ysi{(`, and renaming seven occurrences with `:%s/old/new/g`. Arrow keys and pasted edits are blocked in the simulator.
