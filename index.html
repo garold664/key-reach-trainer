@@ -213,7 +213,7 @@ svg.spark { width: 100%; height: 70px; display: block; }
     <label class="toggle" id="sideWrap" hidden><input type="checkbox" id="sideOn"> Check left vs right Ctrl, Shift, Alt</label>
     <label class="toggle" id="enterWrap"><input type="checkbox" id="enterOn"> <span id="enterLbl">Press Enter after each group</span></label>
     <label class="toggle" id="weakWrap"><input type="checkbox" id="weak"> Focus on my weak keys</label>
-    <span class="lockmsg">Settings are locked during a run. Press <kbd>Esc</kbd> to stop it.</span>
+    <span class="lockmsg">Settings are locked during a run. Press <kbd id="stopKey">Esc</kbd> to stop it.</span>
   </div>
 
   <div class="meters">
@@ -603,7 +603,7 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
       keyLabel: key => pinkyLabels[key],
       capHTML: key => pinkyLabels[key], capClass: () => 'pinky-cap',
       legend: '<span>L and R indicate the side of the keyboard. Red tint shows your miss rate.</span>',
-      note: 'Tap and release one key at a time. Return to A and ; between reaches. Caps Lock toggles on your keyboard. Check it after practice. Press Esc to reset.',
+      note: 'Tap and release one key at a time. Return to A and ; between reaches. If Caps Lock is mapped to Esc, press it normally. Both keys count as Caps Lock here. Use Ctrl + Enter to restart.',
       overlay: 'Click here, then tap the highlighted key',
       touchNote: 'Connect a physical keyboard to practice pinky reaches.',
       hint(key) {
@@ -1248,6 +1248,7 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
     armed = 0; $('clear').textContent = 'Reset stats';
     settings.mode = id; saveSettings();
     modeId = id; M = MODES[id]; C = cfgOf(id);
+    $('stopKey').textContent = id === 'pinkies' ? 'Ctrl + Enter' : 'Esc';
     renderTabs(); renderControls(); renderGuide(); renderHeat(); renderHistory(); resetResult();
     newRun();
   }
@@ -1383,7 +1384,9 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
     if (modeId === 'pinkies' && !inField && !S.done && !e.metaKey && !e.altKey &&
         (!e.ctrlKey || e.key === 'Control') && (ae === input || ae === document.body)) {
       // MainEnter is a regular target, independent of the optional Enter group separator.
-      const key = e.code === 'Enter' ? 'MainEnter' : e.code;
+      // A system remap can make Caps Lock indistinguishable from physical Escape.
+      const key = e.key === 'Escape' || e.code === 'Escape' ? 'CapsLock'
+        : e.code === 'Enter' ? 'MainEnter' : e.code;
       if (key in pinkyLabels || e.key.length === 1) {
         e.preventDefault();
         if (!e.repeat) pressKey(key);
