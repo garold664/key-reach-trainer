@@ -1348,7 +1348,34 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
   function focusInput() { input.focus({ preventScroll: true }); }
   input.addEventListener('input', onInput);
   input.addEventListener('focus', () => { tape.classList.add('focused'); $('overlay').hidden = true; });
-  input.addEventListener('blur', () => { tape.classList.remove('focused'); if (!S.done) $('overlay').hidden = false; });
+  // Vimium C can blur the typing input before the page receives Escape.
+  const pinkiesActive = () => modeId === 'pinkies' && !TOUCH && !S.done;
+  input.addEventListener('blur', event => {
+    tape.classList.remove('focused');
+    if (!S.done) $('overlay').hidden = false;
+    if (event.relatedTarget || !pinkiesActive()) return;
+    queueMicrotask(() => {
+      if (pinkiesActive() && document.hasFocus() && document.activeElement === document.body) focusInput();
+    });
+  });
+
+  // Catch Escape early and use keyup if an extension swallowed keydown.
+  let escapeDown = false;
+  function pinkyEscape(event) {
+    if (event.key !== 'Escape' && event.code !== 'Escape') return;
+    const down = event.type === 'keydown';
+    const alreadyHandled = escapeDown;
+    escapeDown = down;
+    if (!pinkiesActive() || event.ctrlKey || event.altKey || event.metaKey) return;
+    const active = document.activeElement;
+    if (active !== input && active !== document.body) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (active !== input) focusInput();
+    if (!event.repeat && (down || !alreadyHandled)) pressKey('CapsLock');
+  }
+  window.addEventListener('keydown', pinkyEscape, true);
+  window.addEventListener('keyup', pinkyEscape, true);
   tape.addEventListener('mousedown', e => { e.preventDefault(); focusInput(); });
   /* chord detection: track which physical keys are held */
   const held = new Set();
@@ -1381,7 +1408,7 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
     else if (m.r === 'miss') { $('why').textContent = m.why; pressKey('\u0000'); }
   }
   document.addEventListener('keyup', e => { const c = normCode(e.code); held.delete(c); if (/^Meta/.test(c)) held.clear(); updateHeld(); }, true);
-  window.addEventListener('blur', () => { held.clear(); updateHeld(); });
+  window.addEventListener('blur', () => { escapeDown = false; held.clear(); updateHeld(); });
 
   document.addEventListener('keydown', e => {
     const ae = document.activeElement;
@@ -1396,11 +1423,10 @@ export async function retry<T>(task: () => Promise<T>, attempts = 3): Promise<T>
     if (modeId === 'pinkies' && !inField && !S.done && !e.metaKey && !e.altKey &&
         (!e.ctrlKey || e.key === 'Control') && (ae === input || ae === document.body)) {
       // MainEnter is a regular target, independent of the optional Enter group separator.
-      // A system remap can make Caps Lock indistinguishable from physical Escape.
-      const key = e.key === 'Escape' || e.code === 'Escape' ? 'CapsLock'
-        : e.code === 'Enter' ? 'MainEnter' : e.code;
+      const key = e.code === 'Enter' ? 'MainEnter' : e.code;
       if (key in pinkyLabels || e.key.length === 1) {
         e.preventDefault();
+        if (ae !== input) focusInput();
         if (!e.repeat) pressKey(key);
         return;
       }
