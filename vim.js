@@ -159,10 +159,15 @@
     function makeTask({ line, prefix, original, replacement, suffix, goal }) {
       const visual = Boolean(original);
       const category = 'Story · Line ' + line;
-      const title = visual ? 'Replace “' + original + '” with “' + replacement + '”'
-        : (suffix ? 'Insert “' : 'Append “') + replacement.trim() + '”';
+      const before = suffix.match(/^\w+(?: \w+)?/)?.[0] || suffix[0];
+      const after = prefix.trim().split(' ').slice(-2).join(' ');
+      const addition = suffix ? 'Insert “' + replacement.trim() + '” before “' + before + '”'
+        : 'Append “' + replacement.trim() + '” after “' + after + '”';
+      const title = visual ? 'Replace “' + original + '” with “' + replacement + '”' : addition;
+      const position = suffix ? 'Move to the first character of “' + before + '” and press i.' : 'Press A at any position on this line.';
+      const spacing = replacement.startsWith(' ') ? 'Start with one space' : 'Include one space at the end';
       const description = visual ? 'Move to the word, select it with viw, then press c. Type the replacement and press Esc.'
-        : 'Jump to the line, enter Insert mode and type the missing text. Press Esc to check.';
+        : position + ' ' + spacing + ' (␣), then press Esc.';
       const words = prefix.match(/\w+|[^\w\s]+/g)?.length || 0;
       const steps = words > 1 ? words + 'w' : words ? 'w' : '';
       let move = line + 'G' + steps;
@@ -176,7 +181,7 @@
       if (!contents) keys = line + 'GA';
       else if (!visual && suffix.length === 1) keys = line + 'G$i';
       const hint = (keys + replacement).replaceAll(' ', '␣') + '⎋';
-      return { line, goal, title, category, description, hint, visual };
+      return { line, goal, title, category, description, hint, visual, prefix, replacement, suffix };
     }
 
     // Draw five additions and five replacements from each pair of paragraphs.
@@ -315,7 +320,15 @@
     $('category').textContent = task.category;
     $('taskTitle').textContent = task.title;
     $('taskDescription').textContent = task.description;
-    $('target').textContent = task.goal;
+    const target = $('target');
+    target.textContent = '';
+    if (!storySelected) {
+      target.textContent = task.goal;
+      return;
+    }
+    const change = document.createElement('mark');
+    change.textContent = task.replacement.replace(/^ | $/g, '␣');
+    target.append(task.prefix, change, task.suffix);
   }
 
   function buildChecklist() {
@@ -390,7 +403,11 @@
     const clean = accepted.join('\n');
     const incomplete = clean !== text;
     if (incomplete && (done.size <= completed.size || done.size === list.length || ![...completed].every(i => done.has(i)))) {
-      feedback(missedVisual ? 'Use u, then v to select and c to replace.' : 'An edit is unfinished. Continue typing or reset to the last saved edit.', 'bad');
+      const task = current();
+      const misplaced = storySelected && !task.visual && lines[task.line - 1]?.includes(task.replacement.trim());
+      const guidance = misplaced ? 'Check placement and spaces. ' + task.title + '. Press u to undo.'
+        : 'An edit is unfinished. Continue typing or reset to the last saved edit.';
+      feedback(missedVisual ? 'Use u, then v to select and c to replace.' : guidance, 'bad');
       return;
     }
     const previous = completed.size;

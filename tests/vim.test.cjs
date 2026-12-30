@@ -175,6 +175,11 @@ test('No-arrow stories keep all 60 edits in one document in either order', () =>
     assert.ok(state.text().split(/\s+/).length > 500);
     assert.equal(state.text().split('\n\n').length, 12);
     const tasks = [...state.tasks()];
+    for (const task of tasks.filter(entry => !entry.visual)) {
+      assert.match(task.title, task.suffix ? / before “/ : / after “/);
+      assert.match(task.description, task.replacement.startsWith(' ') ? /Start with one space/ : /one space at the end/);
+      assert.equal(task.prefix + task.replacement + task.suffix, task.goal);
+    }
     assert.equal(tasks.length, 60);
     assert.equal(new Set(tasks.map(task => task.line)).size, 60);
     tasks.forEach((task, i) => assert.equal(task.visual, i % 2 === 1));
