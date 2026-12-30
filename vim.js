@@ -143,7 +143,7 @@
   }
   let storySelected = true, lastStory;
   function storyRun() {
-    lastStory = pick(practiceStories.filter(story => story !== lastStory));
+    lastStory = generateStory(pick, shuffle, lastStory);
     const revisions = [];
     baseline = lastStory.draft.split('\n').map((draft, row) => {
       if (!draft) return '';

@@ -161,11 +161,17 @@ test('arrows are intercepted in both editor modes', () => {
 test('No-arrow stories keep all 60 edits in one document in either order', () => {
   const { element, press, click, state } = setup([], Math.random);
   click('flowTab');
+  const drafts = new Set(), goals = new Set();
   let previous;
-  for (let run = 0; run < 12; run++) {
+  for (let run = 0; run < 32; run++) {
     const title = element('filename').textContent;
     assert.notEqual(title, previous);
     previous = title;
+    const edits = Array.from(state.tasks(), task => task.goal).sort().join('\n');
+    assert.ok(!drafts.has(state.text()));
+    assert.ok(!goals.has(edits));
+    drafts.add(state.text());
+    goals.add(edits);
     assert.ok(state.text().split(/\s+/).length > 500);
     assert.equal(state.text().split('\n\n').length, 12);
     const tasks = [...state.tasks()];
