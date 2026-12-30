@@ -141,6 +141,55 @@
       return { ...task, text, target, goal, line, category, description };
     });
   }
+  let storySelected = true, lastStory;
+  function storyRun() {
+    lastStory = pick(practiceStories.filter(story => story !== lastStory));
+    const revisions = [];
+    baseline = lastStory.draft.split('\n').map((draft, row) => {
+      if (!draft) return '';
+      const [, prefix, original = '', replacement, suffix] = draft.match(/^(.*?)\[(?:([^|]+)\|)?([^\]]+)\](.*)$/);
+      const line = row + 1;
+      const goal = prefix + replacement + suffix;
+      revisions.push({ line, prefix, original, replacement, suffix, goal });
+      return prefix + original + suffix;
+    });
+
+    // Keep searches unambiguous even if other lines have already been edited.
+    const variants = [...baseline, ...revisions.map(edit => edit.goal)];
+    function makeTask({ line, prefix, original, replacement, suffix, goal }) {
+      const visual = Boolean(original);
+      const category = 'Story · Line ' + line;
+      const title = visual ? 'Replace “' + original + '” with “' + replacement + '”'
+        : (suffix ? 'Insert “' : 'Append “') + replacement.trim() + '”';
+      const description = visual ? 'Move to the word, select it with viw, then press c. Type the replacement and press Esc.'
+        : 'Jump to the line, enter Insert mode and type the missing text. Press Esc to check.';
+      const words = prefix.match(/\w+|[^\w\s]+/g)?.length || 0;
+      const steps = words > 1 ? words + 'w' : words ? 'w' : '';
+      let move = line + 'G' + steps;
+      const contents = original + suffix;
+      const term = contents.match(/^\w+/)?.[0];
+      if (words >= 4 && term && variants.filter(value => value.includes(term)).length === 1) {
+        move = '/' + term + '↵';
+      }
+      const select = line % 2 ? 'viwc' : 'vec';
+      let keys = move + (visual ? select : 'i');
+      if (!contents) keys = line + 'GA';
+      else if (!visual && suffix.length === 1) keys = line + 'G$i';
+      const hint = (keys + replacement).replaceAll(' ', '␣') + '⎋';
+      return { line, goal, title, category, description, hint, visual };
+    }
+
+    // Draw five additions and five replacements from each pair of paragraphs.
+    const additions = [], changes = [];
+    for (let i = 0; i < revisions.length; i += 12) {
+      const section = revisions.slice(i, i + 12);
+      additions.push(...shuffle(section.filter(edit => !edit.original)).slice(0, 5));
+      changes.push(...shuffle(section.filter(edit => edit.original)).slice(0, 5));
+    }
+    const visual = shuffle(changes);
+    return shuffle(additions).flatMap((edit, i) => [makeTask(edit), makeTask(visual[i])]);
+  }
+
   let lastProject;
   function flowRun() {
     const projects = [
@@ -271,6 +320,9 @@
 
   function buildChecklist() {
     const panel = $('goals');
+    $('checklistHelp').textContent = storySelected
+      ? 'Edit the same story in any order. Esc checks your changes. Pick a task to see its target line.'
+      : 'Pick any Visual edit. Write the notes in order. Esc checks the file.';
     panel.textContent = '';
     checklist = list.map((task, i) => {
       const row = document.createElement('button');
@@ -281,13 +333,12 @@
       const line = document.createElement('small');
       line.textContent = 'Line ' + task.line + (task.visual ? ' · Visual change' : ' · Type');
       const goal = document.createElement('code');
-      goal.textContent = task.goal;
+      goal.textContent = storySelected ? task.title : task.goal;
       detail.append(line, goal);
       row.append(number, detail);
       row.addEventListener('click', () => {
         if (finished || completed.has(i)) return;
-        const nextNote = list.findIndex((entry, n) => !entry.visual && !completed.has(n));
-        index = task.visual ? i : nextNote;
+        index = storySelected || task.visual ? i : list.findIndex((entry, n) => !entry.visual && !completed.has(n));
         showFlowGoal();
         updateChecklist(index !== i);
         feedback(index === i ? '' : 'Finish the highlighted note first. You can make any Visual edit now.');
@@ -300,7 +351,7 @@
   }
 
   function updateChecklist(scroll) {
-    $('progress').textContent = 'projects.js · ' + list.length + ' tasks in this file';
+    $('progress').textContent = $('filename').textContent + ' · ' + list.length + ' tasks in this file';
     $('score').textContent = completed.size + ' completed';
     checklist.forEach(({ row, number }, i) => {
       const done = completed.has(i);
@@ -332,7 +383,7 @@
           missedVisual = true;
           return;
         }
-      } else if (!value?.startsWith(task.goal)) return;
+      } else if (storySelected ? value !== task.goal : !value?.startsWith(task.goal)) return;
       accepted[row] = task.goal;
       done.add(i);
     });
@@ -400,13 +451,19 @@
   function loadTask() {
     const task = current(); finished = false; command = ''; count = ''; pending = ''; undo = []; mode = 'normal';
     const flow = style === 'flow';
+    const story = flow && storySelected;
     $('workspace').setAttribute('data-flow', String(flow));
+    $('workspace').setAttribute('data-story', String(story));
+    $('flowOptions').hidden = !flow;
+    $('storyTab').setAttribute('aria-pressed', storySelected);
+    $('codeTab').setAttribute('aria-pressed', !storySelected);
     $('checklist').hidden = !flow;
     $('reset').textContent = flow ? 'Reset unsaved edits' : 'Reset task';
     $('flowTab').setAttribute('aria-pressed', style === 'flow');
     $('blockTab').setAttribute('aria-pressed', style === 'block');
     $('next').hidden = style === 'block' || style === 'flow';
-    $('filename').textContent = style === 'block' ? filename : style === 'flow' ? 'projects.js' : 'practice.txt';
+    const flowName = story ? lastStory.title : 'projects.js';
+    $('filename').textContent = style === 'block' ? filename : flow ? flowName : 'practice.txt';
     $('category').textContent = task.category; $('taskTitle').textContent = task.title;
     $('taskDescription').textContent = task.description || 'Type the default command for this action.';
     $('editingArea').hidden = style === 'recall'; $('recallArea').hidden = style !== 'recall';
@@ -427,7 +484,16 @@
       drawEditor(); $('editor').focus();
     } else { $('answer').value = ''; $('answer').focus(); }
   }
-  function start(nextStyle = style) { search = ''; style = nextStyle; list = style === 'flow' ? flowRun() : style === 'block' ? codeRun() : shuffle(style === 'editing' ? editing : recall); index = 0; completed = new Set(); loadTask(); }
+  function start(nextStyle = style) {
+    search = '';
+    style = nextStyle;
+    if (style === 'flow') list = storySelected ? storyRun() : flowRun();
+    else if (style === 'block') list = codeRun();
+    else list = shuffle(style === 'editing' ? editing : recall);
+    index = 0;
+    completed = new Set();
+    loadTask();
+  }
   function complete() { if (finished) return; finished = true; completed.add(index); updateProgress(); feedback('Correct! Use Next task to continue.', 'ok'); }
   function checkEditing() {
     if (style === 'flow') return checkFlow();
@@ -710,6 +776,13 @@
   }
 
   $('flowTab').addEventListener('click', () => { if (style !== 'flow' || finished) start('flow'); });
+  for (const id of ['storyTab', 'codeTab']) {
+    $(id).addEventListener('click', () => {
+      if (storySelected === (id === 'storyTab')) return;
+      storySelected = id === 'storyTab';
+      start('flow');
+    });
+  }
   $('blockTab').addEventListener('click', () => start('block'));
   for (const event of ['beforeinput', 'paste', 'drop', 'cut']) {
     $('editor').addEventListener(event, e => e.preventDefault());

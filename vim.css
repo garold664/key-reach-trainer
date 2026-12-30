@@ -27,6 +27,10 @@
 #editorMode[data-mode="visual"], .editor[data-mode="visual"] .cursor { background:#7952c7; color:white; }
 .selection { background:#a78bfa66; }
 
+.topline { align-items:center; flex-wrap:wrap; }
+#flowOptions { gap:4px; }
+#flowOptions button { font-size:13px; padding:7px 12px; }
+[data-story="true"] .buffer .editor, [data-story="true"] #lines { font-size:clamp(13px,1.35vw,16px); line-height:1.6; }
 .wrap[data-flow="true"] { max-width: 1280px; gap: 12px; }
 [data-flow="true"] .card { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,32%); column-gap:24px; padding:20px; }
 [data-flow="true"] .card > * { grid-column:1; min-width:0; }

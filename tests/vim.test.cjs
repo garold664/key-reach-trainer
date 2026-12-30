@@ -13,11 +13,12 @@ function setup(extraTasks = [], random = () => 0.5) {
   const document = { getElementById: element, createTextNode: text => ({ text }), createElement: () => element(Symbol()), addEventListener() {} };
   const math = Object.create(Math);
   math.random = random;
+  const stories = fs.readFileSync(path.join(__dirname, '..', 'stories.js'), 'utf8');
   let source = fs.readFileSync(path.join(__dirname, '..', 'vim.js'), 'utf8');
   source = source.replace("  let style = 'editing'", `  editing.unshift(...${JSON.stringify(extraTasks)});\n  let style = 'editing'`);
   const state = {};
   source = source.replace('  if (typeof location', '  Object.assign(state, { task: current, tasks: () => list, cursor: () => cursor, text: () => text });\n  if (typeof location');
-  vm.runInNewContext(source, { document, Math: math, Set, state });
+  vm.runInNewContext(stories + '\n' + source, { document, Math: math, Set, state });
   const press = key => element('editor').listeners.keydown({ key, preventDefault() {} });
   const click = id => element(id).listeners.click();
   click('editingTab');
@@ -157,11 +158,40 @@ test('arrows are intercepted in both editor modes', () => {
   }
 });
 
-test('no-arrow runs vary and every displayed hint solves its checkpoint', () => {
+test('No-arrow stories keep all 60 edits in one document in either order', () => {
+  const { element, press, click, state } = setup([], Math.random);
+  click('flowTab');
+  let previous;
+  for (let run = 0; run < 12; run++) {
+    const title = element('filename').textContent;
+    assert.notEqual(title, previous);
+    previous = title;
+    assert.ok(state.text().split(/\s+/).length > 500);
+    assert.equal(state.text().split('\n\n').length, 12);
+    const tasks = [...state.tasks()];
+    assert.equal(tasks.length, 60);
+    assert.equal(new Set(tasks.map(task => task.line)).size, 60);
+    tasks.forEach((task, i) => assert.equal(task.visual, i % 2 === 1));
+    if (run % 4 >= 2) tasks.reverse();
+    const expected = state.text().split('\n');
+    for (const [i, task] of tasks.entries()) {
+      expected[task.line - 1] = task.goal;
+      for (const key of task.hint) press(({ '↵': 'Enter', '⎋': 'Escape', '␣': ' ' })[key] || key);
+      assert.equal(state.text().split('\n')[task.line - 1], task.goal, title + ' ' + task.hint);
+      assert.equal(state.text(), expected.join('\n'));
+      assert.equal(element('score').textContent, i + 1 + ' completed');
+    }
+    assert.match(element('feedback').textContent, /All edits complete/);
+    click('restart');
+  }
+});
+
+test('no-arrow code runs vary and every displayed hint solves its checkpoint', () => {
   const { element, press, click, state } = setup([], Math.random);
   let previous;
   for (let run = 0; run < 20; run++) {
     click('flowTab');
+    click('codeTab');
     assert.notEqual(state.task().goal, previous);
     previous = state.task().goal;
     assert.equal(state.text().split('\n').length, 37);
@@ -216,6 +246,7 @@ test('Escape and Caps Lock exit insert once and cancel searches', () => {
 test('out-of-order Visual edits and writing share a buffer, including undo and reset', () => {
   const { element, press, click, state } = setup();
   click('flowTab');
+  click('codeTab');
   const tasks = state.tasks();
   const original = state.text();
   const solve = task => {
@@ -243,6 +274,7 @@ test('out-of-order Visual edits and writing share a buffer, including undo and r
 test('typing the correct deadline without Visual mode does not count', () => {
   const { element, press, click, state } = setup();
   click('flowTab');
+  click('codeTab');
   const task = state.tasks().find(entry => entry.line === 1);
   const day = task.goal.split(' ').at(-1).slice(0, -1);
   for (const key of [...'gg$bciw', ...day, 'Escape']) press(key);
