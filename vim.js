@@ -161,12 +161,13 @@
       const target = lines.join('\n');
       const line = row + 1;
       const category = 'No arrows · Line ' + line;
-      const description = 'Match the goal line, then press Esc. Keep all other lines intact.';
+      const visual = row < notesStart;
+      const description = visual ? 'Jump to the target, press v to select, then c to replace. Type the change and press Esc.' : 'Continue the note in Insert mode. Press Esc to return to the file.';
       const hint = keys.replaceAll(' ', '␣') + '⎋';
-      tasks.push({ text, target, line, goal, title, category, description, hint });
+      tasks.push({ text, target, line, goal, title, category, description, hint, visual });
     }
 
-    for (const [name, subject, zone] of [first, ...others.slice(0, 2)]) {
+    for (const [name, subject, zone] of [first, ...others.slice(0, 5)]) {
       const start = lines.length;
       const owner = pick(['Mira', 'Theo', 'Nora', 'Jules', 'Sam']);
       const day = pick(['Monday', 'Tuesday', 'Thursday', 'Friday']);
@@ -195,48 +196,57 @@
         () => {
           const next = pick(['Saturday', 'Sunday', 'Wednesday']);
           write(start, rows[0].replace(day, next), 'Move the deadline to ' + next,
-            (start + 1) + 'G$bciw' + next);
+            (start + 1) + 'G$bvec' + next);
         },
         () => {
           const row = start + 1;
           if (Math.random() < 0.5) {
             const size = String(limit + number());
             write(row, rows[1].replace(String(limit), size), 'Increase the batch size to ' + size,
-              (row + 1) + 'G$hhciw' + size);
+              (row + 1) + 'G$hhviwc' + size);
             return;
           }
           const next = zone + pick(['-east', '-west', '-central']);
           write(row, rows[1].replace(zone, next), 'Change the source to ' + next,
-            '/' + zone + '↵ci"' + next);
+            '/' + zone + '↵vi"c' + next);
         },
         () => {
           const row = start + 2;
           if (Math.random() < 0.5) {
             const next = pick(['Alex', 'Kai', 'Leah']);
             write(row, rows[2].replace(owner, next), 'Assign the review to ' + next,
-              (row + 1) + 'Gwciw' + next);
+              (row + 1) + 'Gwvec' + next);
             return;
           }
           const suffix = pick([' before lunch', ' after the demo', ' at noon', ' tomorrow']);
           const goal = rows[2].slice(0, -1) + suffix + '.';
-          write(row, goal, 'Add a time to the review note', (row + 1) + 'G$i' + suffix);
+          const replacement = goal.slice(goal.lastIndexOf(' ', goal.indexOf(suffix) - 1) + 1);
+          write(row, goal, 'Expand the end of the review note', (row + 1) + 'G$bv$c' + replacement);
         },
         () => {
           const row = start + 3;
           const next = pick(['ready', 'approved', 'public']);
           write(row, rows[3].replace(quote, next), 'Set the status to ' + next,
-            (row + 1) + 'G$hci"' + next);
+            (row + 1) + 'G$hvi"c' + next);
         },
         () => {
           const row = start + 4;
+          if (Math.random() < 0.5) {
+            const args = label + ', ' + name;
+            const goal = rows[4].replace(name + ', ' + label, args);
+            write(row, goal, 'Reverse the two arguments', (row + 1) + 'G$hvi(c' + args);
+            return;
+          }
           const prefix = pick(['await ', 'void ']);
-          write(row, prefix + rows[4], 'Prefix the final call with ' + prefix.trim(), (row + 1) + 'GI' + prefix);
+          const call = rows[4].split('(')[0];
+          write(row, prefix + rows[4], 'Prefix the final call with ' + prefix.trim(), (row + 1) + 'Gviwc' + prefix + call);
         }
       ];
       revisions.push(...edits);
     }
 
     lines.push('// Handoff notes');
+    const notesStart = lines.length;
     const queue = shuffle(revisions);
     for (const note of notes) {
       const row = lines.length;
@@ -263,9 +273,19 @@
     const before = document.createTextNode(text.slice(0, cursor));
     const caret = document.createElement('span'); caret.className = 'cursor'; caret.textContent = !text[cursor] || text[cursor] === '\n' ? ' ' : text[cursor];
     const after = document.createTextNode(text.slice(cursor + (text[cursor] === '\n' ? 0 : 1)));
-    editor.append(before, caret, after);
+    if (mode === 'visual') {
+      const left = Math.min(anchor, cursor), right = Math.max(anchor, cursor);
+      const selection = document.createElement('span');
+      selection.className = 'selection';
+      const head = document.createTextNode(text.slice(0, left));
+      const tail = document.createTextNode(text.slice(right + 1));
+      caret.textContent = text[cursor] === '\n' ? ' ' : text[cursor] || ' ';
+      selection.textContent = cursor === left ? text.slice(left + 1, right + 1) : text.slice(left, right);
+      if (cursor === left) editor.append(head, caret, selection, tail);
+      else editor.append(head, selection, caret, tail);
+    } else editor.append(before, caret, after);
     const active = command ? (command.startsWith('/') ? 'search' : 'command') : mode;
-    const label = { normal: 'NORMAL · Move', insert: 'INSERT · Type', search: 'SEARCH', command: 'COMMAND' };
+    const label = { visual: 'VISUAL · Select', normal: 'NORMAL · Move', insert: 'INSERT · Type', search: 'SEARCH', command: 'COMMAND' };
     $('editorMode').textContent = label[active] + ' ' + (command || count + pending);
     $('editorMode').setAttribute('data-mode', active);
     editor.setAttribute('data-mode', active);
@@ -279,7 +299,7 @@
   }
   function updateProgress() { $('progress').textContent = `Task ${index + 1} of ${list.length}`; $('score').textContent = `${completed.size} completed`; }
   function loadTask() {
-    const task = current(); finished = false; command = ''; count = ''; pending = ''; undo = []; mode = 'normal';
+    const task = current(); visualChange = false; finished = false; command = ''; count = ''; pending = ''; undo = []; mode = 'normal';
     $('flowTab').setAttribute('aria-pressed', style === 'flow');
     $('blockTab').setAttribute('aria-pressed', style === 'block');
     $('next').hidden = style === 'block' || style === 'flow';
@@ -302,6 +322,10 @@
     const task = current();
     const reached = task.target !== undefined ? text === task.target && mode === 'normal' : text === task.text && mode === 'normal' && cursor === task.targetCursor;
     if (!reached || (task.via && motion !== task.via)) return;
+    if (task.visual && !visualChange) {
+      feedback('Use u to undo, then select with v and replace with c.', 'bad');
+      return;
+    }
     complete();
     if (style !== 'block' && style !== 'flow') return;
     if (index + 1 === list.length) {
@@ -313,7 +337,7 @@
     loadTask();
     feedback('Task complete. Continue in the same file.', 'ok');
   }
-  function saveUndo() { undo.push({ text, cursor }); }
+  function saveUndo() { undo.push({ text, cursor, visualChange }); }
   function lineStart(pos = cursor) { return pos === 0 ? 0 : text.lastIndexOf('\n', pos - 1) + 1; }
   function lineEnd(pos = cursor) { const end = text.indexOf('\n', pos); return end === -1 ? text.length : end; }
   function lineLast(pos = cursor) { const start = lineStart(pos), end = lineEnd(pos); return Math.max(start, end - 1); }
@@ -333,7 +357,7 @@
   }
   function clampCursor() {
     cursor = Math.max(0, Math.min(cursor, text.length));
-    if (mode === 'normal') cursor = Math.min(cursor, lineLast(cursor));
+    if (mode !== 'insert') cursor = Math.min(cursor, lineLast(cursor));
   }
   function moveLine(direction) {
     const start = lineStart(), end = lineEnd(), column = cursor - start;
@@ -443,6 +467,41 @@
     text = text.slice(0, start) + wrap[0] + text.slice(start, end) + wrap[1] + text.slice(end);
     cursor = start;
   }
+  let anchor = 0, visualChange = false;
+  function visualKey(key) {
+    if (pending === 'g' && key !== 'g') pending = '';
+    if (pending === 'vi' || pending === 'va') {
+      const range = textObject(key, pending === 'va');
+      pending = '';
+      if (!range || range[0] === range[1]) feedback('No matching selection here.', 'bad');
+      else { anchor = range[0]; cursor = range[1] - 1; }
+    } else if (key === 'i' || key === 'a') {
+      pending = 'v' + key;
+    } else if (key === 'v') {
+      leaveMode();
+      return;
+    } else if (key === 'o') {
+      [anchor, cursor] = [cursor, anchor];
+    } else if (key === 'c' || key === 'd' || key === 's') {
+      const start = Math.min(anchor, cursor);
+      const end = Math.max(anchor, cursor) + 1;
+      saveUndo();
+      text = text.slice(0, start) + text.slice(end);
+      cursor = start;
+      mode = key === 'd' ? 'normal' : 'insert';
+      visualChange = mode === 'insert';
+      pending = count = '';
+    } else if (key === 'e') {
+      let pos = cursor + 1;
+      while (pos < text.length && /\s/.test(text[pos])) pos++;
+      while (pos + 1 < text.length && charClass(text[pos + 1]) === charClass(text[pos])) pos++;
+      cursor = Math.min(pos, Math.max(0, text.length - 1));
+    } else if ('hjklwb0^$Gg/%nN123456789'.includes(key)) {
+      return false;
+    } else feedback('Use a motion, then c to replace the selection.', 'bad');
+    clampCursor(); drawEditor(); checkEditing();
+    return true;
+  }
   function editorKey(e) {
     if (isEscape(e)) {
       e.preventDefault();
@@ -474,6 +533,7 @@
     }
     if (key.length !== 1) return;
     e.preventDefault();
+    if (mode === 'visual' && visualKey(key) !== false) return;
     if (!pending && (/^[1-9]$/.test(key) || (count && key === '0'))) {
       count = (count + key).slice(0, 5);
       drawEditor();
@@ -512,6 +572,7 @@
       pending = ''; if (key === 'g') cursor = 0; else feedback('That command is not supported in this exercise.', 'bad');
     } else {
       const handlers = {
+        v: () => { anchor = cursor; mode = 'visual'; },
         h: () => { cursor = Math.max(lineStart(), cursor - 1); }, l: () => { cursor = Math.min(lineLast(), cursor + 1); },
         j: () => moveLine(1), k: () => moveLine(-1), '0': () => { cursor = lineStart(); }, '$': () => { cursor = lineLast(); },
         '^': () => { const start = lineStart(), line = text.slice(start, lineEnd()); cursor = start + line.search(/\S|$/); },
@@ -522,7 +583,7 @@
         w: () => { motion = 'word'; cursor = nextWord(cursor); }, b: () => { motion = 'word'; cursor = previousWord(cursor); },
         x: () => { if (cursor < lineEnd()) { saveUndo(); text = text.slice(0, cursor) + text.slice(cursor + 1); } },
         d: () => { pending = 'd'; }, c: () => { pending = 'c'; },
-        u: () => { const previous = undo.pop(); if (previous) { text = previous.text; cursor = previous.cursor; } },
+        u: () => { const previous = undo.pop(); if (previous) { text = previous.text; cursor = previous.cursor; visualChange = previous.visualChange; } },
         o: () => {
           saveUndo();
           const end = lineEnd();
@@ -565,7 +626,7 @@
     if (event.relatedTarget || !document.hasFocus() || style === 'recall') return;
     queueMicrotask(() => {
       if (!document.hasFocus() || document.activeElement !== document.body || style === 'recall') return;
-      if (mode === 'insert' || pending || command || count) {
+      if (mode !== 'normal' || pending || command || count) {
         leaveMode();
       }
       editorHost.focus({ preventScroll: true });
@@ -579,7 +640,7 @@
   }, true);
   // Recover a release delivered without its keydown. A completed exit is a no-op.
   editorHost.addEventListener('keyup', event => {
-    if (!finished && isEscape(event) && (mode === 'insert' || pending || command || count)) leaveMode();
+    if (!finished && isEscape(event) && (mode !== 'normal' || pending || command || count)) leaveMode();
   });
   $('recallArea').addEventListener('submit', e => {
     e.preventDefault(); if (finished) return;

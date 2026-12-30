@@ -23,3 +23,6 @@
 .editor[data-mode="insert"] .cursor { background: transparent; color: inherit; box-shadow: inset 2px 0 var(--ok); }
 #editorMode:is([data-mode="search"], [data-mode="command"]) { background: var(--ink); }
 .editor:is([data-mode="search"], [data-mode="command"]) .cursor { background: transparent; color: inherit; outline: 1px solid currentColor; }
+
+#editorMode[data-mode="visual"], .editor[data-mode="visual"] .cursor { background:#7952c7; color:white; }
+.selection { background:#a78bfa66; }

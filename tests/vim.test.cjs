@@ -164,15 +164,15 @@ test('no-arrow runs vary and every displayed hint solves its checkpoint', () => 
     click('flowTab');
     assert.notEqual(state.task().goal, previous);
     previous = state.task().goal;
-    assert.equal(state.text().split('\n').length, 19);
-    for (let i = 1; i <= 30; i++) {
-      assert.equal(state.task().line > 19, i % 2 === 1);
+    assert.equal(state.text().split('\n').length, 37);
+    for (let i = 1; i <= 60; i++) {
+      assert.equal(state.task().line > 37, i % 2 === 1);
       const { hint, target } = state.task();
       for (const key of hint) press(({ '↵': 'Enter', '⎋': 'Escape', '␣': ' ' })[key] || key);
       assert.equal(state.text(), target, hint);
       assert.equal(element('score').textContent, i + ' completed', hint);
     }
-    assert.equal(state.text().split('\n').length, 22);
+    assert.equal(state.text().split('\n').length, 43);
     assert.match(element('feedback').textContent, /All edits complete/);
   }
 });
@@ -209,4 +209,21 @@ test('Escape and Caps Lock exit insert once and cancel searches', () => {
     release({ key });
     assert.match(element('editorMode').textContent, /NORMAL/);
   }
+});
+
+test('visual changes require selection and support backward motion', () => {
+  const { element, press, click, state } = setup();
+  click('flowTab');
+  const task = state.task();
+  task.visual = true;
+  task.target = 'OK' + task.text.slice(2);
+  for (const key of ['c','i','w','O','K','Escape']) press(key);
+  assert.equal(element('score').textContent, '0 completed');
+  click('reset');
+  for (const key of ['l','v','h']) press(key);
+  assert.match(element('editorMode').textContent, /VISUAL/);
+  press('c');
+  assert.match(element('editorMode').textContent, /INSERT/);
+  for (const key of ['O','K','Escape']) press(key);
+  assert.equal(element('score').textContent, '1 completed');
 });

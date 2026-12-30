@@ -30,7 +30,7 @@ The site is hosted with GitHub Pages from the `main` branch. Changes pushed to t
 
 ## No-arrow typing
 
-Practice alternating between typing and Vim navigation in the No-arrow typing mode. Start with three project briefs and their JavaScript. Alternate short bursts of typing in the handoff notes with edits elsewhere for 30 tasks. Use `Go` to open a line at the bottom and `GA` to resume it. Practice in one file using Insert and Normal mode. Arrow keys are blocked. Reset task restores the current checkpoint, and Ctrl + Enter starts a new run.
+Practice alternating between typing and Vim navigation in the No-arrow typing mode. Start with six project briefs in one file. Alternate writing notes and revising earlier lines for 60 tasks. Press Esc to navigate, v to select, and c to replace the selection in Insert mode. Use viw for a word, vi( for arguments, or v$ to select through the line ending. Arrow keys are blocked. Reset task restores the current checkpoint, and Ctrl + Enter starts a new run.
 
 ## Vim code challenge
 
