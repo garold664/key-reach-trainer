@@ -166,7 +166,7 @@
       const title = visual ? 'Replace “' + original + '” with “' + replacement + '”' : addition;
       const position = suffix ? 'Move to the first character of “' + before + '” and press i.' : 'Press A at any position on this line.';
       const spacing = replacement.startsWith(' ') ? 'Start with one space' : 'Include one space at the end';
-      const description = visual ? 'Move to the word, select it with viw, then press c. Type the replacement and press Esc.'
+      const description = visual ? 'Move onto the word and use ciw to change it directly, or viwc to select it first. Type the replacement and press Esc.'
         : position + ' ' + spacing + ' (␣), then press Esc.';
       const words = prefix.match(/\w+|[^\w\s]+/g)?.length || 0;
       const steps = words > 1 ? words + 'w' : words ? 'w' : '';
@@ -176,8 +176,7 @@
       if (words >= 4 && term && variants.filter(value => value.includes(term)).length === 1) {
         move = '/' + term + '↵';
       }
-      const select = line % 2 ? 'viwc' : 'vec';
-      let keys = move + (visual ? select : 'i');
+      let keys = move + (visual ? 'ciw' : 'i');
       if (!contents) keys = line + 'GA';
       else if (!visual && suffix.length === 1) keys = line + 'G$i';
       const hint = (keys + replacement).replaceAll(' ', '␣') + '⎋';
@@ -344,7 +343,8 @@
       number.textContent = String(i + 1);
       const detail = document.createElement('span');
       const line = document.createElement('small');
-      line.textContent = 'Line ' + task.line + (task.visual ? ' · Visual change' : ' · Type');
+      const changeLabel = storySelected ? ' · Change word' : ' · Visual change';
+      line.textContent = 'Line ' + task.line + (task.visual ? changeLabel : ' · Type');
       const goal = document.createElement('code');
       goal.textContent = storySelected ? task.title : task.goal;
       detail.append(line, goal);
@@ -393,7 +393,7 @@
       const value = lines[row];
       if (task.visual) {
         if (value !== task.goal) return;
-        if (!completed.has(i) && visualRow !== row) {
+        if (!storySelected && !completed.has(i) && visualRow !== row) {
           missedVisual = true;
           return;
         }

@@ -187,7 +187,9 @@ test('No-arrow stories keep all 60 edits in one document in either order', () =>
     const expected = state.text().split('\n');
     for (const [i, task] of tasks.entries()) {
       expected[task.line - 1] = task.goal;
-      for (const key of task.hint) press(({ '↵': 'Enter', '⎋': 'Escape', '␣': ' ' })[key] || key);
+      if (task.visual) assert.match(task.hint, /ciw/);
+      const keys = task.visual && run % 2 ? task.hint.replace('ciw', 'viwc') : task.hint;
+      for (const key of keys) press(({ '↵': 'Enter', '⎋': 'Escape', '␣': ' ' })[key] || key);
       assert.equal(state.text().split('\n')[task.line - 1], task.goal, title + ' ' + task.hint);
       assert.equal(state.text(), expected.join('\n'));
       assert.equal(element('score').textContent, i + 1 + ' completed');
