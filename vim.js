@@ -156,15 +156,13 @@
     const number = () => 10 + Math.floor(Math.random() * 80);
 
     function write(row, goal, title, keys) {
-      const text = lines.join('\n');
       lines[row] = goal;
-      const target = lines.join('\n');
       const line = row + 1;
       const category = 'No arrows · Line ' + line;
       const visual = row < notesStart;
       const description = visual ? 'Jump to the target, press v to select, then c to replace. Type the change and press Esc.' : 'Continue the note in Insert mode. Press Esc to return to the file.';
       const hint = keys.replaceAll(' ', '␣') + '⎋';
-      tasks.push({ text, target, line, goal, title, category, description, hint, visual });
+      tasks.push({ line, goal, title, category, description, hint, visual });
     }
 
     for (const [name, subject, zone] of [first, ...others.slice(0, 5)]) {
@@ -247,12 +245,13 @@
 
     lines.push('// Handoff notes');
     const notesStart = lines.length;
+    baseline = lines.slice();
     const queue = shuffle(revisions);
     for (const note of notes) {
       const row = lines.length;
       for (const [part, chunk] of note.entries()) {
         const goal = (lines[row] || '') + chunk;
-        const title = part ? 'Return and append “' + chunk.trim() + '”' : 'Open a line below the last line';
+        const title = part ? 'Return and append “' + chunk.trim() + '”' : 'Start the ' + note[0].slice(3, -1) + ' note';
         const keys = (part ? 'GA' : 'Go') + chunk;
         write(row, goal, title, keys);
         const revise = queue.pop();
@@ -260,6 +259,106 @@
       }
     }
     return tasks;
+  }
+  let baseline, checkpoint, checklist, visualRow;
+  function showFlowGoal() {
+    const task = current();
+    $('category').textContent = task.category;
+    $('taskTitle').textContent = task.title;
+    $('taskDescription').textContent = task.description;
+    $('target').textContent = task.goal;
+  }
+
+  function buildChecklist() {
+    const panel = $('goals');
+    panel.textContent = '';
+    checklist = list.map((task, i) => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      const number = document.createElement('span');
+      number.textContent = String(i + 1);
+      const detail = document.createElement('span');
+      const line = document.createElement('small');
+      line.textContent = 'Line ' + task.line + (task.visual ? ' · Visual change' : ' · Type');
+      const goal = document.createElement('code');
+      goal.textContent = task.goal;
+      detail.append(line, goal);
+      row.append(number, detail);
+      row.addEventListener('click', () => {
+        if (finished || completed.has(i)) return;
+        const nextNote = list.findIndex((entry, n) => !entry.visual && !completed.has(n));
+        index = task.visual ? i : nextNote;
+        showFlowGoal();
+        updateChecklist(index !== i);
+        feedback(index === i ? '' : 'Finish the highlighted note first. You can make any Visual edit now.');
+        $('editor').focus({ preventScroll: true });
+      });
+      panel.append(row);
+      return { row, number };
+    });
+    updateChecklist(true);
+  }
+
+  function updateChecklist(scroll) {
+    $('progress').textContent = 'projects.js · ' + list.length + ' tasks in this file';
+    $('score').textContent = completed.size + ' completed';
+    checklist.forEach(({ row, number }, i) => {
+      const done = completed.has(i);
+      row.disabled = done;
+      row.setAttribute('aria-current', i === index && !done ? 'step' : 'false');
+      number.textContent = done ? '✓' : String(i + 1);
+    });
+    if (!scroll || finished) return;
+    const panel = $('goals'), row = checklist[index].row;
+    if (row.offsetTop < panel.scrollTop || row.offsetTop + row.offsetHeight > panel.scrollTop + panel.clientHeight) {
+      panel.scrollTop = Math.max(0, row.offsetTop - 60);
+    }
+    if (row.offsetLeft < panel.scrollLeft || row.offsetLeft + row.offsetWidth > panel.scrollLeft + panel.clientWidth) panel.scrollLeft = row.offsetLeft;
+  }
+
+  // Check all lines against the same live document, regardless of the highlighted goal.
+  function checkFlow() {
+    if (mode !== 'normal' || finished || text === checkpoint.text) return;
+    const lines = text.split('\n');
+    const accepted = baseline.slice();
+    const done = new Set();
+    let missedVisual = false;
+    list.forEach((task, i) => {
+      const row = task.line - 1;
+      const value = lines[row];
+      if (task.visual) {
+        if (value !== task.goal) return;
+        if (!completed.has(i) && visualRow !== row) {
+          missedVisual = true;
+          return;
+        }
+      } else if (!value?.startsWith(task.goal)) return;
+      accepted[row] = task.goal;
+      done.add(i);
+    });
+    const clean = accepted.join('\n');
+    const incomplete = clean !== text;
+    if (incomplete && (done.size <= completed.size || done.size === list.length || ![...completed].every(i => done.has(i)))) {
+      feedback(missedVisual ? 'Use u, then v to select and c to replace.' : 'An edit is unfinished. Continue typing or reset to the last saved edit.', 'bad');
+      return;
+    }
+    const previous = completed.size;
+    completed = done;
+    checkpoint = { text: clean, cursor };
+    visualRow = undefined;
+    finished = done.size === list.length;
+    if (finished) {
+      $('taskTitle').textContent = 'All ' + list.length + ' tasks complete';
+      $('taskDescription').textContent = 'Your finished file is below.';
+      $('target').textContent = '';
+      feedback('All edits complete! Press Ctrl + Enter for a fresh run.', 'ok');
+    } else {
+      index = list.findIndex((_, i) => !done.has(i));
+      showFlowGoal();
+      feedback(previous < done.size ? 'Saved. Follow the highlight or choose another edit.' : 'Checklist updated.', 'ok');
+    }
+    if (incomplete) feedback('Edit checked off. Finish your other changes or reset unsaved edits.', 'ok');
+    updateChecklist(true);
   }
   let count = '';
   let style = 'editing', list = [], index = 0, completed = new Set(), finished = false;
@@ -299,7 +398,11 @@
   }
   function updateProgress() { $('progress').textContent = `Task ${index + 1} of ${list.length}`; $('score').textContent = `${completed.size} completed`; }
   function loadTask() {
-    const task = current(); visualChange = false; finished = false; command = ''; count = ''; pending = ''; undo = []; mode = 'normal';
+    const task = current(); finished = false; command = ''; count = ''; pending = ''; undo = []; mode = 'normal';
+    const flow = style === 'flow';
+    $('workspace').setAttribute('data-flow', String(flow));
+    $('checklist').hidden = !flow;
+    $('reset').textContent = flow ? 'Reset unsaved edits' : 'Reset task';
     $('flowTab').setAttribute('aria-pressed', style === 'flow');
     $('blockTab').setAttribute('aria-pressed', style === 'block');
     $('next').hidden = style === 'block' || style === 'flow';
@@ -311,23 +414,28 @@
     $('next').textContent = index === list.length - 1 ? 'Finish run →' : 'Next task →';
     $('hint').textContent = 'Show hint'; feedback(); updateProgress();
     if (style !== 'recall') {
-      text = task.text; cursor = task.cursor ?? 0; $('target').textContent = task.target === undefined ? 'Move the highlighted cursor to the requested position.' : `Goal: ${task.target || '(empty line)'}`;
-      if (style === 'flow' || style === 'block') $('target').textContent = (task.all ? 'Goal · entire file' : 'Goal · line ' + task.line) + '\n' + task.goal;
+      text = flow ? baseline.join('\n') : task.text;
+      cursor = task.cursor ?? 0;
+      $('target').textContent = task.target === undefined ? 'Move the highlighted cursor to the requested position.' : `Goal: ${task.target || '(empty line)'}`;
+      if (style === 'block') $('target').textContent = (task.all ? 'Goal · entire file' : 'Goal · line ' + task.line) + '\n' + task.goal;
+      if (flow) {
+        visualRow = undefined;
+        checkpoint = { text, cursor };
+        showFlowGoal();
+        buildChecklist();
+      }
       drawEditor(); $('editor').focus();
     } else { $('answer').value = ''; $('answer').focus(); }
   }
   function start(nextStyle = style) { search = ''; style = nextStyle; list = style === 'flow' ? flowRun() : style === 'block' ? codeRun() : shuffle(style === 'editing' ? editing : recall); index = 0; completed = new Set(); loadTask(); }
   function complete() { if (finished) return; finished = true; completed.add(index); updateProgress(); feedback('Correct! Use Next task to continue.', 'ok'); }
   function checkEditing() {
+    if (style === 'flow') return checkFlow();
     const task = current();
     const reached = task.target !== undefined ? text === task.target && mode === 'normal' : text === task.text && mode === 'normal' && cursor === task.targetCursor;
     if (!reached || (task.via && motion !== task.via)) return;
-    if (task.visual && !visualChange) {
-      feedback('Use u to undo, then select with v and replace with c.', 'bad');
-      return;
-    }
     complete();
-    if (style !== 'block' && style !== 'flow') return;
+    if (style !== 'block') return;
     if (index + 1 === list.length) {
       feedback('All edits complete! Press Ctrl + Enter for a fresh run.', 'ok');
       return;
@@ -337,7 +445,7 @@
     loadTask();
     feedback('Task complete. Continue in the same file.', 'ok');
   }
-  function saveUndo() { undo.push({ text, cursor, visualChange }); }
+  function saveUndo() { undo.push({ text, cursor, visualRow }); }
   function lineStart(pos = cursor) { return pos === 0 ? 0 : text.lastIndexOf('\n', pos - 1) + 1; }
   function lineEnd(pos = cursor) { const end = text.indexOf('\n', pos); return end === -1 ? text.length : end; }
   function lineLast(pos = cursor) { const start = lineStart(pos), end = lineEnd(pos); return Math.max(start, end - 1); }
@@ -467,7 +575,7 @@
     text = text.slice(0, start) + wrap[0] + text.slice(start, end) + wrap[1] + text.slice(end);
     cursor = start;
   }
-  let anchor = 0, visualChange = false;
+  let anchor = 0;
   function visualKey(key) {
     if (pending === 'g' && key !== 'g') pending = '';
     if (pending === 'vi' || pending === 'va') {
@@ -489,7 +597,7 @@
       text = text.slice(0, start) + text.slice(end);
       cursor = start;
       mode = key === 'd' ? 'normal' : 'insert';
-      visualChange = mode === 'insert';
+      visualRow = mode === 'insert' ? text.slice(0, start).split('\n').length - 1 : undefined;
       pending = count = '';
     } else if (key === 'e') {
       let pos = cursor + 1;
@@ -583,7 +691,7 @@
         w: () => { motion = 'word'; cursor = nextWord(cursor); }, b: () => { motion = 'word'; cursor = previousWord(cursor); },
         x: () => { if (cursor < lineEnd()) { saveUndo(); text = text.slice(0, cursor) + text.slice(cursor + 1); } },
         d: () => { pending = 'd'; }, c: () => { pending = 'c'; },
-        u: () => { const previous = undo.pop(); if (previous) { text = previous.text; cursor = previous.cursor; visualChange = previous.visualChange; } },
+        u: () => { const previous = undo.pop(); if (previous) { text = previous.text; cursor = previous.cursor; visualRow = previous.visualRow; } },
         o: () => {
           saveUndo();
           const end = lineEnd();
@@ -601,7 +709,7 @@
     clampCursor(); drawEditor(); checkEditing();
   }
 
-  $('flowTab').addEventListener('click', () => start('flow'));
+  $('flowTab').addEventListener('click', () => { if (style !== 'flow' || finished) start('flow'); });
   $('blockTab').addEventListener('click', () => start('block'));
   for (const event of ['beforeinput', 'paste', 'drop', 'cut']) {
     $('editor').addEventListener(event, e => e.preventDefault());
@@ -649,7 +757,19 @@
     feedback('Not quite. Try again or show a hint.', 'bad');
   });
   $('hint').addEventListener('click', () => { feedback(current().hint + (style === 'flow' ? '   (␣ space · ↵ Enter · ⎋ Esc)' : '')); if (style !== 'recall') $('editor').focus(); else $('answer').focus(); });
-  $('reset').addEventListener('click', loadTask);
+  $('reset').addEventListener('click', () => {
+    if (style !== 'flow') return loadTask();
+    text = checkpoint.text;
+    cursor = checkpoint.cursor;
+    mode = 'normal';
+    clampCursor();
+    visualRow = undefined;
+    command = pending = count = '';
+    undo = [];
+    drawEditor();
+    feedback();
+    $('editor').focus();
+  });
   $('next').addEventListener('click', () => {
     if (index + 1 < list.length) { index++; loadTask(); return; }
     feedback(`Run complete: ${completed.size} of ${list.length} tasks completed. Press Ctrl + Enter for a new run.`, 'ok');

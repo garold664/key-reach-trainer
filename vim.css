@@ -26,3 +26,28 @@
 
 #editorMode[data-mode="visual"], .editor[data-mode="visual"] .cursor { background:#7952c7; color:white; }
 .selection { background:#a78bfa66; }
+
+.wrap[data-flow="true"] { max-width: 1280px; gap: 12px; }
+[data-flow="true"] .card { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,32%); column-gap:24px; padding:20px; }
+[data-flow="true"] .card > * { grid-column:1; min-width:0; }
+[data-flow="true"] .card > #checklist { grid-column:2; grid-row:1 / span 6; display:flex; flex-direction:column; min-height:0; border-left:1px solid var(--line); padding-left:20px; }
+[data-flow="true"] .buffer { max-height:48vh; }
+[data-flow="true"] .target { margin:10px 0 16px; }
+[data-flow="true"] .card > p { margin:4px 0 8px; }
+#checklist h3 { margin:0; font-size:17px; }
+#checklist p { margin:4px 0 12px; font-size:13px; color:var(--muted); }
+#goals { position:relative; flex:1 1 0; overflow:auto; scrollbar-gutter:stable; }
+#goals button { display:flex; align-items:flex-start; text-align:left; width:100%; gap:10px; padding:10px; background:transparent; color:var(--ink); border:1px solid transparent; border-bottom-color:var(--line); border-radius:0; }
+#goals button:hover { background:var(--bg); }
+#goals button[aria-current=step] { background:var(--soft); border-radius:8px; border-color:var(--accent); }
+#goals button > span:first-child { font:600 12px/22px ui-monospace,monospace; text-align:center; min-width:24px; background:var(--bg); border-radius:5px; }
+#goals small { display:block; font-size:12px; color:var(--muted); margin:1px 0 4px; }
+#goals code { display:block; font:13px/1.45 ui-monospace,monospace; overflow-wrap:anywhere; }
+#goals button:disabled { color:var(--ok); cursor:default; }
+#goals button:focus-visible { outline-offset:-2px; }
+@media(max-width:850px) {
+  [data-flow="true"] .card { display:block; padding:14px; }
+  [data-flow="true"] .card > #checklist { height:235px; padding:0; border:0; margin:12px 0; }
+  #goals { display:flex; overflow:auto; }
+  #goals button { min-width:225px; }
+}

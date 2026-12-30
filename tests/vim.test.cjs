@@ -16,7 +16,7 @@ function setup(extraTasks = [], random = () => 0.5) {
   let source = fs.readFileSync(path.join(__dirname, '..', 'vim.js'), 'utf8');
   source = source.replace("  let style = 'editing'", `  editing.unshift(...${JSON.stringify(extraTasks)});\n  let style = 'editing'`);
   const state = {};
-  source = source.replace('  if (typeof location', '  Object.assign(state, { task: current, cursor: () => cursor, text: () => text });\n  if (typeof location');
+  source = source.replace('  if (typeof location', '  Object.assign(state, { task: current, tasks: () => list, cursor: () => cursor, text: () => text });\n  if (typeof location');
   vm.runInNewContext(source, { document, Math: math, Set, state });
   const press = key => element('editor').listeners.keydown({ key, preventDefault() {} });
   const click = id => element(id).listeners.click();
@@ -167,9 +167,11 @@ test('no-arrow runs vary and every displayed hint solves its checkpoint', () => 
     assert.equal(state.text().split('\n').length, 37);
     for (let i = 1; i <= 60; i++) {
       assert.equal(state.task().line > 37, i % 2 === 1);
-      const { hint, target } = state.task();
+      const { hint, goal, line } = state.task();
+      const expected = state.text().split('\n');
+      expected[line - 1] = goal;
       for (const key of hint) press(({ '↵': 'Enter', '⎋': 'Escape', '␣': ' ' })[key] || key);
-      assert.equal(state.text(), target, hint);
+      assert.equal(state.text(), expected.join('\n'), hint);
       assert.equal(element('score').textContent, i + ' completed', hint);
     }
     assert.equal(state.text().split('\n').length, 43);
@@ -211,19 +213,42 @@ test('Escape and Caps Lock exit insert once and cancel searches', () => {
   }
 });
 
-test('visual changes require selection and support backward motion', () => {
+test('out-of-order Visual edits and writing share a buffer, including undo and reset', () => {
   const { element, press, click, state } = setup();
   click('flowTab');
-  const task = state.task();
-  task.visual = true;
-  task.target = 'OK' + task.text.slice(2);
-  for (const key of ['c','i','w','O','K','Escape']) press(key);
+  const tasks = state.tasks();
+  const original = state.text();
+  const solve = task => {
+    for (const key of task.hint) press(({ '↵': 'Enter', '⎋': 'Escape', '␣': ' ' })[key] || key);
+  };
+  const last = tasks.at(-1);
+  solve(last);
+  const saved = state.text();
+  assert.equal(element('score').textContent, '1 completed');
+  assert.equal(saved.split('\n')[last.line - 1], last.goal);
+  press('u');
+  assert.equal(state.text(), original);
+  assert.equal(element('score').textContent, '0 completed');
+  solve(last);
+  press('x');
+  click('reset');
+  assert.equal(state.text(), saved);
+  solve(tasks[0]);
+  solve(tasks[1]);
+  assert.equal(element('score').textContent, '3 completed');
+  assert.equal(state.text().split('\n')[last.line - 1], last.goal);
+  assert.equal(state.text().split('\n').at(-1), tasks[0].goal);
+});
+
+test('typing the correct deadline without Visual mode does not count', () => {
+  const { element, press, click, state } = setup();
+  click('flowTab');
+  const task = state.tasks().find(entry => entry.line === 1);
+  const day = task.goal.split(' ').at(-1).slice(0, -1);
+  for (const key of [...'gg$bciw', ...day, 'Escape']) press(key);
+  assert.equal(state.text().split('\n')[0], task.goal);
   assert.equal(element('score').textContent, '0 completed');
   click('reset');
-  for (const key of ['l','v','h']) press(key);
-  assert.match(element('editorMode').textContent, /VISUAL/);
-  press('c');
-  assert.match(element('editorMode').textContent, /INSERT/);
-  for (const key of ['O','K','Escape']) press(key);
+  for (const key of [...'gg$bveoc', ...day, 'Escape']) press(key);
   assert.equal(element('score').textContent, '1 completed');
 });

@@ -30,7 +30,7 @@ The site is hosted with GitHub Pages from the `main` branch. Changes pushed to t
 
 ## No-arrow typing
 
-Practice alternating between typing and Vim navigation in the No-arrow typing mode. Start with six project briefs in one file. Alternate writing notes and revising earlier lines for 60 tasks. Press Esc to navigate, v to select, and c to replace the selection in Insert mode. Use viw for a word, vi( for arguments, or v$ to select through the line ending. Arrow keys are blocked. Reset task restores the current checkpoint, and Ctrl + Enter starts a new run.
+[Open No-arrow typing](https://garold664.github.io/key-reach-trainer/vim.html#no-arrows) to work through a checklist of 60 tasks in one document. Make the 30 Visual edits in any order. Write the six handoff notes in order, five short pieces each. Selecting a checklist item shows its goal and hint without moving the cursor. Press Esc to check your work. Use u to undo or Reset unsaved edits to keep completed changes. Ctrl + Enter creates a fresh file.
 
 ## Vim code challenge
 
