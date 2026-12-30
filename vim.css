@@ -26,6 +26,16 @@
 .editor:is([data-mode="search"], [data-mode="command"]) .cursor { background: transparent; color: inherit; outline: 1px solid currentColor; }
 
 #editorMode[data-mode="visual"], .editor[data-mode="visual"] .cursor { background:#7952c7; color:white; }
+.buffer .editor { position:relative; }
+#editMarker {
+  position:absolute; pointer-events:none; user-select:none;
+  top:calc(12px + var(--row) * 1lh); left:calc(16px + var(--column) * 1ch);
+  height:1lh; width:calc(var(--length) * 1ch); color:#0867d1;
+}
+@media (prefers-color-scheme:dark) { #editMarker { color:#62ccff; } }
+.word-marker { background:color-mix(in srgb,currentColor 18%,transparent); border-bottom:3px solid; }
+.insert-marker { box-shadow:0 0 0 1.5px currentColor; }
+.insert-marker::before { content:""; position:absolute; left:-5px; top:-2px; border:5px solid transparent; border-top:6px solid currentColor; }
 .selection { background:#a78bfa66; }
 
 .topline { align-items:center; flex-wrap:wrap; }

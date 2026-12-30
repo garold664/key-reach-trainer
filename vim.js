@@ -181,7 +181,7 @@
       if (!contents) keys = line + 'GA';
       else if (!visual && suffix.length === 1) keys = line + 'G$i';
       const hint = (keys + replacement).replaceAll(' ', '␣') + '⎋';
-      return { line, goal, title, category, description, hint, visual, prefix, replacement, suffix };
+      return { line, goal, title, category, description, hint, visual, prefix, original, replacement, suffix };
     }
 
     // Draw five additions and five replacements from each pair of paragraphs.
@@ -334,7 +334,7 @@
   function buildChecklist() {
     const panel = $('goals');
     $('checklistHelp').textContent = storySelected
-      ? 'Edit the same story in any order. Esc checks your changes. Pick a task to see its target line.'
+      ? 'Navigate with Vim. The blue pin marks where to type. A blue underline marks the word to replace. Esc checks your changes.'
       : 'Pick any Visual edit. Write the notes in order. Esc checks the file.';
     panel.textContent = '';
     checklist = list.map((task, i) => {
@@ -353,6 +353,7 @@
         if (finished || completed.has(i)) return;
         index = storySelected || task.visual ? i : list.findIndex((entry, n) => !entry.visual && !completed.has(n));
         showFlowGoal();
+        drawStoryMarker();
         updateChecklist(index !== i);
         feedback(index === i ? '' : 'Finish the highlighted note first. You can make any Visual edit now.');
         $('editor').focus({ preventScroll: true });
@@ -426,6 +427,7 @@
       feedback(previous < done.size ? 'Saved. Follow the highlight or choose another edit.' : 'Checklist updated.', 'ok');
     }
     if (incomplete) feedback('Edit checked off. Finish your other changes or reset unsaved edits.', 'ok');
+    drawStoryMarker();
     updateChecklist(true);
   }
   let count = '';
@@ -434,6 +436,20 @@
   const shuffle = values => values.map(value => ({ value, sort: Math.random() })).sort((a, b) => a.sort - b.sort).map(item => item.value);
   const current = () => list[index];
   function feedback(message = '', kind = '') { $('feedback').textContent = message; $('feedback').className = 'feedback ' + kind; }
+  // Keep the marker outside the text so it never consumes a Vim column.
+  const marker = document.createElement('span');
+  marker.id = 'editMarker';
+  marker.setAttribute('aria-hidden', 'true');
+  function drawStoryMarker() {
+    marker.hidden = true;
+    if (style !== 'flow' || !storySelected || finished) return;
+    const { line, prefix, original, visual } = current();
+    const value = text.split('\n')[line - 1];
+    if (!value?.startsWith(prefix + original)) return;
+    marker.className = visual ? 'word-marker' : 'insert-marker';
+    marker.setAttribute('style', '--row:' + (line - 1) + ';--column:' + prefix.length + ';--length:' + original.length);
+    marker.hidden = false;
+  }
   function drawEditor() {
     const editor = $('editor'); editor.textContent = '';
     $('lines').textContent = text.split('\n').map((_, i) => i + 1).join('\n');
@@ -451,6 +467,8 @@
       if (cursor === left) editor.append(head, caret, selection, tail);
       else editor.append(head, selection, caret, tail);
     } else editor.append(before, caret, after);
+    editor.append(marker);
+    drawStoryMarker();
     const active = command ? (command.startsWith('/') ? 'search' : 'command') : mode;
     const label = { visual: 'VISUAL · Select', normal: 'NORMAL · Move', insert: 'INSERT · Type', search: 'SEARCH', command: 'COMMAND' };
     $('editorMode').textContent = label[active] + ' ' + (command || count + pending);
@@ -458,7 +476,7 @@
     editor.setAttribute('data-mode', active);
     const pane = editor.parentElement;
     if (pane) {
-      const y = caret.offsetTop, x = caret.offsetLeft;
+      const y = caret.offsetTop, x = caret.offsetLeft + editor.offsetLeft;
       if (y < pane.scrollTop || y + 24 > pane.scrollTop + pane.clientHeight) pane.scrollTop = y - pane.clientHeight / 2;
       if (x < pane.scrollLeft || x + 16 > pane.scrollLeft + pane.clientWidth) pane.scrollLeft = x - pane.clientWidth / 2;
     }
