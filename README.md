@@ -32,7 +32,7 @@ The site is hosted with GitHub Pages from the `main` branch. Changes pushed to t
 
 [Open No-arrow typing](https://garold664.github.io/key-reach-trainer/vim.html#no-arrows) to work through 60 edits in one document.
 
-- **Story** generates a new road trip from four plots and sixteen encounters. Each run pairs an opening with its ending, picks ten encounters, and varies the cast and destination. The checklist alternates between adding phrases or sentences and replacing words with `ciw` or `viwc`. You can make the 60 edits in any order across all 12 paragraphs.
+- **Story** generates a new road trip from four plots and sixteen encounters. Each run pairs an opening with its ending, picks ten encounters, and varies the cast and destination. Each checklist includes six phrase replacements and six phrase deletions alongside insertions and single-word changes. Use `v` to select the underlined range, then `c` to replace it or `d` to delete it. You can make the 60 edits in any order across all 12 paragraphs.
 - **Code & notes** keeps the original drill. Make 30 Visual edits in any order and write six handoff notes in order, five short pieces each.
 
 Pick a checklist item to see the target line. The cursor stays where you left it. Jump with `/word` and Enter or a line number and `G`. Use `i` to insert, `A` to append, or `viwc` to select and change a word. Press Esc to check your work. Use `u` to undo or **Reset unsaved edits** to keep completed changes. Ctrl + Enter starts a new run.

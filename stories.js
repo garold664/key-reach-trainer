@@ -1,3 +1,47 @@
+// Alternative wording for optional clauses that can also become Visual edits.
+const phraseDrafts = {
+  'by special delivery': 'in a torn envelope',
+  'without a plan': 'in a hurry',
+  'for growing roses': 'for my garden',
+  'in her old car': 'on the first bus',
+  'over a pot of tea': 'over lunch',
+  'just before breakfast': 'late at night',
+  'on the big screen': 'in the main hall',
+  'in the front row': 'near the door',
+  'on its back': 'in a puddle',
+  'in the middle of the night': 'on a winter evening',
+  'in the back of her car': 'in a bag',
+  'in his shirtsleeves': 'in a suit',
+  'under a newspaper': 'under a blanket',
+  'with a piece of bread': 'with some crumbs',
+  'put down her knitting and': 'looked up and',
+  'on a paper napkin': 'on the bill',
+  'with both hands': 'in the dark',
+  'in their white hats': 'in blue coats',
+  'a handful of': 'a bag of',
+  'in the middle of the road': 'in our path',
+  'at least': 'just over',
+  'very seriously': 'to heart',
+  'in her long white dress': 'in her veil',
+  'from a little book': 'from a manual',
+  'between two boards': 'in the wood',
+  'with my free hand': 'with both hands',
+  'in a faded cap': 'in a straw hat',
+  'on the back of a receipt': 'in my diary',
+  'rather crossly': 'in a whisper',
+  'of imaginary countries': 'of distant islands',
+  'running all the way': 'winding slowly',
+  'beside a stone wall': 'under a tree',
+  'with great interest': 'with some suspicion',
+  'as a souvenir': 'as a gift',
+  'and address': 'and age',
+  'almost exactly': 'a little',
+  'a moment later': 'ten minutes later',
+  'lying perfectly still': 'in the mud',
+  'on every front door': 'on each door',
+  'in full bloom': 'in late spring'
+};
+
 // Each journey has a paired opening and ending. Encounters can occur in any order.
 // Each paragraph offers three [additions] and three [original|replacement] edits.
 function generateStory(pick, shuffle, previous) {

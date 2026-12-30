@@ -154,6 +154,20 @@
       return prefix + original + suffix;
     });
 
+    // Turn optional details into either removable clauses or alternate drafts.
+    const candidates = shuffle(revisions.filter(edit => !edit.original && edit.replacement.endsWith(' ')
+      && phraseDrafts[edit.replacement.trim()]));
+    const phrases = candidates.slice(0, 12);
+    phrases.forEach((edit, i) => {
+      const phrase = edit.replacement.trim();
+      const remove = i < 6;
+      edit.original = remove ? edit.replacement : phraseDrafts[phrase];
+      edit.replacement = remove ? '' : phrase;
+      if (!remove) edit.suffix = ' ' + edit.suffix;
+      edit.goal = edit.prefix + edit.replacement + edit.suffix;
+      baseline[edit.line - 1] = edit.prefix + edit.original + edit.suffix;
+    });
+
     // Keep searches unambiguous even if other lines have already been edited.
     const variants = [...baseline, ...revisions.map(edit => edit.goal)];
     function makeTask({ line, prefix, original, replacement, suffix, goal }) {
@@ -163,10 +177,15 @@
       const after = prefix.trim().split(' ').slice(-2).join(' ');
       const addition = suffix ? 'Insert “' + replacement.trim() + '” before “' + before + '”'
         : 'Append “' + replacement.trim() + '” after “' + after + '”';
-      const title = visual ? 'Replace “' + original + '” with “' + replacement + '”' : addition;
+      const range = original.includes(' ');
+      const remove = !replacement;
+      const changeTitle = remove ? 'Delete “' + original.trim() + '”' : 'Replace “' + original + '” with “' + replacement + '”';
+      const title = visual ? changeTitle : addition;
       const position = suffix ? 'Move to the first character of “' + before + '” and press i.' : 'Press A at any position on this line.';
       const spacing = replacement.startsWith(' ') ? 'Start with one space' : 'Include one space at the end';
-      const description = visual ? 'Move onto the word and use ciw to change it directly, or viwc to select it first. Type the replacement and press Esc.'
+      const rangeHelp = remove ? 'Press v and select the underlined phrase including its trailing space. Press d to delete it.'
+        : 'Press v and select the underlined phrase without the following space. Press c, type the replacement and press Esc.';
+      const description = range ? rangeHelp : visual ? 'Move onto the word and use ciw to change it directly, or viwc to select it first. Type the replacement and press Esc.'
         : position + ' ' + spacing + ' (␣), then press Esc.';
       const words = prefix.match(/\w+|[^\w\s]+/g)?.length || 0;
       const steps = words > 1 ? words + 'w' : words ? 'w' : '';
@@ -177,21 +196,21 @@
         move = '/' + term + '↵';
       }
       let keys = move + (visual ? 'ciw' : 'i');
+      if (range) {
+        const size = original.trim().split(' ').length;
+        keys = move + 'v' + size + 'w' + (remove ? 'hd' : 'hhc');
+      }
       if (!contents) keys = line + 'GA';
       else if (!visual && suffix.length === 1) keys = line + 'G$i';
-      const hint = (keys + replacement).replaceAll(' ', '␣') + '⎋';
+      const hint = (keys + replacement).replaceAll(' ', '␣') + (remove ? '' : '⎋');
       return { line, goal, title, category, description, hint, visual, prefix, original, replacement, suffix };
     }
 
-    // Draw five additions and five replacements from each pair of paragraphs.
-    const additions = [], changes = [];
-    for (let i = 0; i < revisions.length; i += 12) {
-      const section = revisions.slice(i, i + 12);
-      additions.push(...shuffle(section.filter(edit => !edit.original)).slice(0, 5));
-      changes.push(...shuffle(section.filter(edit => edit.original)).slice(0, 5));
-    }
-    const visual = shuffle(changes);
-    return shuffle(additions).flatMap((edit, i) => [makeTask(edit), makeTask(visual[i])]);
+    const additions = shuffle(revisions.filter(edit => !edit.original));
+    const words = shuffle(revisions.filter(edit => edit.original && !edit.original.includes(' ')));
+    const typing = shuffle([...additions, ...words.splice(0, 30 - additions.length)]);
+    const changes = shuffle([...phrases, ...words.slice(0, 30 - phrases.length)]);
+    return typing.flatMap((edit, i) => [makeTask(edit), makeTask(changes[i])]);
   }
 
   let lastProject;
@@ -333,7 +352,7 @@
   function buildChecklist() {
     const panel = $('goals');
     $('checklistHelp').textContent = storySelected
-      ? 'Navigate with Vim. The blue pin marks where to type. A blue underline marks the word to replace. Esc checks your changes.'
+      ? 'The blue pin marks where to type. Select underlined phrases with v, then use c to change or d to delete. Deletions are checked immediately.'
       : 'Pick any Visual edit. Write the notes in order. Esc checks the file.';
     panel.textContent = '';
     checklist = list.map((task, i) => {
@@ -343,7 +362,8 @@
       number.textContent = String(i + 1);
       const detail = document.createElement('span');
       const line = document.createElement('small');
-      const changeLabel = storySelected ? ' · Change word' : ' · Visual change';
+      const storyLabel = !task.replacement ? ' · Delete phrase' : task.original?.includes(' ') ? ' · Change phrase' : ' · Change word';
+      const changeLabel = storySelected ? storyLabel : ' · Visual change';
       line.textContent = 'Line ' + task.line + (task.visual ? changeLabel : ' · Type');
       const goal = document.createElement('code');
       goal.textContent = storySelected ? task.title : task.goal;
